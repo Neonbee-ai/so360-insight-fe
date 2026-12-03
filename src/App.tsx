@@ -1,7 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate, useParams, useNavigate } from 'react-router-dom';
 import { useShellBridge } from '@so360/shell-context';
-import { Button, CombScope, FeatureRoute, Skeleton } from '@so360/design-system';
+import { CombScope, DashboardPageTemplate, EmptyState, FeatureRoute, Skeleton } from '@so360/design-system';
 import { MfeShellInitializer } from './components/MfeShellInitializer';
 import RecordNotFound from './components/RecordNotFound';
 
@@ -30,28 +30,29 @@ const SEGMENT_FLAG_MAP: Record<string, string> = {
     finance: 'submodule:insight:finance',
 };
 
+// Gate / denial states render inside the Comb DashboardPageTemplate so the page always has its one title area.
+export const GatePage: React.FC<{ title: string; heading: string; description: string; action?: { label: string; onClick: () => void } }> = ({ title, heading, description, action }) => (
+    <DashboardPageTemplate trail={[]} title={title}>
+        <EmptyState title={heading} description={description} action={action} />
+    </DashboardPageTemplate>
+);
+
 // Route-level upgrade prompt shown when a segment's feature is `locked`.
-const UpgradeLocked = () => {
+export const UpgradeLocked = ({ title = 'Insight' }: { title?: string }) => {
     const navigate = useNavigate();
     return (
-        <div className="flex flex-col items-center justify-center min-h-96 gap-4 text-center px-6">
-            <div>
-                <h2 className="text-lg font-semibold text-fg">This feature is part of a higher plan</h2>
-                <p className="text-sm text-fg-muted mt-1">Upgrade your plan to unlock it.</p>
-            </div>
-            <Button type="button" onClick={() => navigate('/org/billing')}>
-                Upgrade plan
-            </Button>
-        </div>
+        <GatePage
+            title={title}
+            heading="This feature is part of a higher plan"
+            description="Upgrade your plan to unlock it."
+            action={{ label: 'Upgrade plan', onClick: () => navigate('/org/billing') }}
+        />
     );
 };
 
 // Route-level panel shown when a segment's feature is `disabled` (admin turned it off).
-const FeatureUnavailable = () => (
-    <div className="flex flex-col items-center justify-center min-h-96 gap-2 text-center px-6">
-        <h2 className="text-lg font-semibold text-fg">Feature unavailable</h2>
-        <p className="text-sm text-fg-muted">This feature has been turned off for your organization.</p>
-    </div>
+export const FeatureUnavailable = ({ title = 'Insight' }: { title?: string }) => (
+    <GatePage title={title} heading="Feature unavailable" description="This feature has been turned off for your organization." />
 );
 
 // Guards a route on the signed-in user's ROLE PERMISSIONS — the page-level
@@ -72,12 +73,11 @@ const PermissionGuard = ({ permission, children }: { permission: string | string
         : codes.some((c: string) => shell.hasPermission?.(c) ?? false);
     if (allowed) return <>{children}</>;
     return (
-        <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-            <h2 className="text-lg font-semibold text-fg">You don&apos;t have access to this page</h2>
-            <p className="mt-2 max-w-md text-sm text-fg-subtle">
-                Your role doesn&apos;t include permission for this page. Ask an administrator if you need it.
-            </p>
-        </div>
+        <GatePage
+            title="Insight"
+            heading="You don't have access to this page"
+            description="Your role doesn't include permission for this page. Ask an administrator if you need it."
+        />
     );
 };
 
@@ -93,7 +93,7 @@ const SegmentRoute: React.FC = () => {
     const { segmentCode } = useParams<{ segmentCode: string }>();
     const shell = useShellBridge();
     if (segmentCode && !KNOWN_SEGMENT_CODES.includes(segmentCode)) {
-        return <RecordNotFound listPath="/insight" listLabel="Insight" />;
+        return <DashboardPageTemplate trail={[]} title="Insight"><RecordNotFound listPath="/insight" listLabel="Insight" /></DashboardPageTemplate>;
     }
     const requiredFlag = segmentCode ? SEGMENT_FLAG_MAP[segmentCode] : undefined;
     const dashboard = <InsightDashboard initialTab={segmentCode} />;
@@ -122,8 +122,8 @@ const MyPipelineRoute: React.FC = () => {
             state={state}
             loading={(shell?.effectiveFlagsLoaded === false)}
             hiddenFallback={<Navigate to="/" replace />}
-            lockedFallback={<UpgradeLocked />}
-            disabledFallback={<FeatureUnavailable />}
+            lockedFallback={<UpgradeLocked title="My pipeline" />}
+            disabledFallback={<FeatureUnavailable title="My pipeline" />}
         >
             <MyPipelinePage />
         </FeatureRoute>

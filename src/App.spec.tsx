@@ -144,6 +144,19 @@ describe('App', () => {
       });
     });
 
+    describe('When navigating to /my-pipeline and its flag is locked or disabled', () => {
+      it('Then the gate panel sits under ONE title area with the page title', async () => {
+        mockShellBridge = syncedBridge({ getFeatureState: () => 'locked' });
+        const { container } = render(<MemoryRouter initialEntries={['/my-pipeline']}><App /></MemoryRouter>);
+        await waitFor(() => {
+          expect(screen.getByText(/upgrade plan/i)).toBeInTheDocument();
+        });
+        expect(container.querySelectorAll('[data-layout="title-area-v2"]')).toHaveLength(1);
+        expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('My pipeline');
+      });
+    });
+
     describe('When navigating to /finance and submodule:insight:finance is disabled', () => {
       it('Then shows the unavailable panel and NO upgrade prompt', async () => {
         mockShellBridge = syncedBridge({ getFeatureState: () => 'disabled' });
