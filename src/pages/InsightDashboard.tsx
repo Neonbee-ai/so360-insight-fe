@@ -81,7 +81,8 @@ export const InsightDashboard: React.FC<InsightDashboardProps> = ({ initialTab }
     const navigate = useNavigate();
     // Deep links such as /insight?tab=revenue (written by handleTabChange) must restore the tab.
     const requestedTab = initialTab || searchParams.get('tab') || undefined;
-    const [activeTab, setActiveTab] = useState<string>(requestedTab || 'at-a-glance');
+    // null = the user has not picked a tab, so the landing tab follows the org's industry.
+    const [activeTab, setActiveTab] = useState<string | null>(requestedTab || null);
     const [segments, setSegments] = useState<SegmentSummary[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -97,6 +98,8 @@ export const InsightDashboard: React.FC<InsightDashboardProps> = ({ initialTab }
     const { isFeatureEnabled } = useFeatureFlags();
     const shell = useShellBridge();
     const flagsLoaded = shell?.effectiveFlagsLoaded;
+    // Logistics orgs land on the Delivery segment (shipments delivered, on-time, SLA, cost per shipment).
+    const landingTab = shell?.industryKey === 'logistics' ? 'delivery' : 'at-a-glance';
     const canRefresh = flagsLoaded && (isFeatureEnabled('action:insight:refresh_on_demand') ?? true);
 
     // Sync active tab when navigating between segment routes (e.g. /insight/revenue → /insight/execution)
@@ -231,7 +234,8 @@ export const InsightDashboard: React.FC<InsightDashboardProps> = ({ initialTab }
     ];
 
     // If active tab is no longer visible (module was disabled), fall back to at-a-glance
-    const effectiveActiveTab = tabs.some(t => t.id === activeTab) ? activeTab : 'at-a-glance';
+    const selectedTab = activeTab ?? landingTab;
+    const effectiveActiveTab = tabs.some(t => t.id === selectedTab) ? selectedTab : 'at-a-glance';
     // A segment route (sidebar -> /insight/workforce) whose tab is hidden by permission/module
     // must say so; silently rendering the Overview made the sidebar and content disagree.
     const requestedHidden = Boolean(
