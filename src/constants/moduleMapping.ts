@@ -6,7 +6,7 @@
 export const SEGMENT_MODULE_DEPS: Record<string, string[]> = {
     revenue:   ['crm', 'accounting', 'dailystore', 'inbox'],
     execution: ['projects', 'flow', 'procurement', 'dailystore'],
-    delivery:  ['inventory', 'procurement', 'dailystore'],
+    delivery:  ['inventory', 'procurement', 'dailystore', 'fulfillment'],
     workforce: ['people', 'timesheet'],
     finance:   ['accounting'],
     // 'manufacturing' intentionally not gated here — the Manufacturing module is
