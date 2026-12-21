@@ -1,0 +1,169 @@
+import React from 'react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+
+let mockShell: any;
+let enabledModules: string[];
+const navigateSpy = vi.fn();
+
+vi.mock('react-router-dom', async (orig) => ({ ...(await orig<typeof import('react-router-dom')>()), useNavigate: () => navigateSpy }));
+vi.mock('@so360/shell-context', () => ({
+    useShellBridge: () => mockShell,
+    useShell: () => ({ currentOrg: { id: 'o1', name: 'Naiz Trading LLC' }, businessSettings: { base_currency: 'AED', document_language: 'en-US', timezone: 'UTC' } }),
+    useModules: () => ({ isModuleEnabled: (m: string) => enabledModules.includes(m) }),
+    useFeatureFlags: () => ({ isFeatureEnabled: () => true }),
+}));
+vi.mock('../services/insightApi', () => ({
+    insightApi: {
+        getOverviewCards: vi.fn(), getSegments: vi.fn(), getStructuredSummary: vi.fn(), getAlerts: vi.fn(),
+        resolveAlert: vi.fn(), regenerateAiSummary: vi.fn(),
+    },
+}));
+
+import { InsightOverviewV2 } from './InsightOverviewV2';
+import { insightApi } from '../services/insightApi';
+
+const api = insightApi as any;
+const metric = (key: string, label: string, value: number, unit = 'currency', change_pct: number | null = null) =>
+    ({ key, label, value, unit, previous: null, change_pct, trend: null });
+const cardsResponse = (cards: any) => ({
+    period: { name: 'month', range: { from: '2026-12-01', to: '2026-12-19' } },
+    compare: { mode: 'prev_period', range: { from: '2026-11-01', to: '2026-11-19' } },
+    as_of: '2026-12-19T17:10:00Z',
+    cards,
+});
+const profit = { code: 'profit', title: 'Profit', question: 'Are we making money?', module_code: 'module:accounting', metrics: [metric('net_profit', 'Net profit', 86400, 'currency', 6.1), metric('expenses', 'Expenses', 43100, 'currency', 9)] };
+const cash = { code: 'cash', title: 'Cash', question: 'Do we have the cash?', module_code: 'module:accounting', metrics: [metric('cash_balance', 'Cash in bank', 1280000)] };
+const alert1 = { id: 'a1', title: 'Invoice INV-2311 is 74 days overdue', severity: 'critical', module_code: 'module:accounting', created_at: '2026-12-19T06:00:00Z', recommended_actions: [{ label: 'Send reminder', path: '/accounting/invoices/2311', type: 'navigate' }] };
+
+const renderPage = () => render(<MemoryRouter><InsightOverviewV2 /></MemoryRouter>);
+
+describe('InsightOverviewV2 (BDD)', () => {
+    beforeEach(() => {
+        vi.resetAllMocks();
+        navigateSpy.mockReset();
+        enabledModules = ['accounting', 'crm'];
+        mockShell = { effectiveFlagsLoaded: true, permissionsLoaded: true, hasPermission: () => true, hasAnyPermission: () => true };
+        api.getOverviewCards.mockResolvedValue(cardsResponse({ profit, cash }));
+        api.getSegments.mockResolvedValue([{ segment_code: 'finance', visible: true }, { segment_code: 'workforce', visible: false }]);
+        api.getStructuredSummary.mockResolvedValue({
+            current_position: 'Net profit is up 6.1%.',
+            issues: [{ text: 'AED 184.5k is overdue.', solution: 'Send reminders.', action: { label: 'Send reminders', href: '/accounting/invoices' } }],
+            generated_at: '2026-12-19T06:00:00Z', next_refresh_at: '2026-12-19T12:00:00Z',
+        });
+        api.getAlerts.mockResolvedValue({ data: [alert1], total: 8 });
+    });
+
+    describe('Given the overview cards respond with only Profit and Cash', () => {
+        it('When the page loads / Then those two cards show their headline and the others are absent', async () => {
+            renderPage();
+            const profitCard = await screen.findByTestId('overview-card-profit');
+            expect(within(profitCard).getByText('Net profit')).toBeInTheDocument();
+            expect(within(profitCard).getByText(/AED/)).toBeInTheDocument();
+            expect(screen.getByTestId('overview-card-cash')).toBeInTheDocument();
+            expect(screen.queryByTestId('overview-card-sales')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('overview-card-delivery')).not.toBeInTheDocument();
+        });
+
+        it('When the delta of a cost metric rises / Then it reads as a rise with the comparison caption', async () => {
+            renderPage();
+            const profitCard = await screen.findByTestId('overview-card-profit');
+            expect(within(profitCard).getByText('▲ 6.1%')).toBeInTheDocument();
+            expect(within(profitCard).getByText(/vs 2026-11-01\.\.2026-11-19/)).toBeInTheDocument();
+        });
+    });
+
+    describe('Given the period control', () => {
+        it('When Quarter is chosen / Then the cards are requested for the quarter with the same comparison', async () => {
+            renderPage();
+            await screen.findByTestId('overview-card-profit');
+            await userEvent.click(screen.getByRole('radio', { name: 'Quarter' }));
+            await waitFor(() => expect(api.getOverviewCards).toHaveBeenLastCalledWith('quarter', 'prev_period'));
+        });
+
+        it('When "No comparison" is chosen in the range picker / Then compare=none is requested', async () => {
+            renderPage();
+            await screen.findByTestId('overview-card-profit');
+            await userEvent.click(screen.getByRole('button', { name: 'No comparison' }));
+            await waitFor(() => expect(api.getOverviewCards).toHaveBeenLastCalledWith('month', 'none'));
+        });
+    });
+
+    describe('Given the executive summary', () => {
+        it('When the server hides the Workforce segment / Then only Finance has a tab, with its issue count', async () => {
+            renderPage();
+            expect(await screen.findByRole('tab', { name: 'Finance 1' })).toBeInTheDocument();
+            expect(screen.queryByRole('tab', { name: /Workforce/ })).not.toBeInTheDocument();
+        });
+
+        it('When an issue action is pressed / Then the app navigates to its in-app path', async () => {
+            renderPage();
+            const issue = await screen.findByTestId('brief-issue');
+            await userEvent.click(within(issue).getByRole('button', { name: 'Send reminders' }));
+            expect(navigateSpy).toHaveBeenCalledWith('/accounting/invoices');
+        });
+
+        it('When the segment has unresolved alerts / Then the aside lists them with the total and the Signals link', async () => {
+            renderPage();
+            expect(await screen.findByText('Invoice INV-2311 is 74 days overdue')).toBeInTheDocument();
+            expect(api.getAlerts).toHaveBeenCalledWith({ segment: 'finance', status: 'unresolved', limit: 2 });
+            await userEvent.click(screen.getByRole('link', { name: /All signals \(8\)/ }));
+            expect(navigateSpy).toHaveBeenCalledWith('/insight/signals');
+        });
+
+        it('When Refresh now is pressed / Then the segment summary is regenerated', async () => {
+            api.regenerateAiSummary.mockResolvedValue({ current_position: 'Fresh.', issues: [] });
+            renderPage();
+            await userEvent.click(await screen.findByRole('button', { name: 'Refresh now' }));
+            await waitFor(() => expect(api.regenerateAiSummary).toHaveBeenCalledWith('finance'));
+            expect(await screen.findByText('Fresh.')).toBeInTheDocument();
+        });
+    });
+
+    describe('Given resolving an action alert', () => {
+        it('When Resolve is pressed and a note is submitted / Then the alert is resolved with that note and the aside reloads', async () => {
+            api.resolveAlert.mockResolvedValue({});
+            renderPage();
+            await userEvent.click(await screen.findByRole('button', { name: 'Resolve' }));
+            await userEvent.type(screen.getByLabelText('Resolution note'), 'Called the customer');
+            await userEvent.click(screen.getByRole('button', { name: 'Resolve signal' }));
+            await waitFor(() => expect(api.resolveAlert).toHaveBeenCalledWith('a1', 'Called the customer'));
+            await waitFor(() => expect(api.getAlerts).toHaveBeenCalledTimes(2));
+        });
+
+        it('When the note is left blank / Then nothing is sent', async () => {
+            renderPage();
+            await userEvent.click(await screen.findByRole('button', { name: 'Resolve' }));
+            await userEvent.click(screen.getByRole('button', { name: 'Resolve signal' }));
+            expect(api.resolveAlert).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('Given the Reports card', () => {
+        it('When only accounting is enabled / Then only accounting reports are linked', async () => {
+            enabledModules = ['accounting'];
+            renderPage();
+            const reports = await screen.findByTestId('overview-reports');
+            expect(within(reports).getByText('Profit and loss')).toBeInTheDocument();
+            expect(within(reports).queryByText('Sales by customer')).not.toBeInTheDocument();
+        });
+
+        it('When no report is permitted / Then the card is not rendered', async () => {
+            mockShell = { ...mockShell, hasPermission: () => false };
+            renderPage();
+            await screen.findByTestId('overview-card-profit');
+            expect(screen.queryByTestId('overview-reports')).not.toBeInTheDocument();
+        });
+    });
+
+    describe('Given the overview request fails', () => {
+        it('When the page loads / Then an error state with Retry is shown', async () => {
+            api.getOverviewCards.mockRejectedValue(new Error('boom'));
+            renderPage();
+            expect(await screen.findByText('Failed to load the overview')).toBeInTheDocument();
+            expect(screen.getByText('Retry')).toBeInTheDocument();
+        });
+    });
+});

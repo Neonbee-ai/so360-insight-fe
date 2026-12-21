@@ -35,11 +35,22 @@ export const SegmentedControl = ({ options = [], value, onChange, name, ...props
       React.createElement(
         'button',
         { key: o.value, role: 'radio', type: 'button', 'aria-checked': o.value === value, onClick: () => onChange?.(o.value) },
-        o.label,
+        o.label, o.count != null ? ` ${o.count}` : null,
       ),
     ),
   );
-export const Modal = ({ children, ...props }: any) => React.createElement('div', props, children);
+export const Modal = ({ open, onClose, title, description, formId, submitLabel = 'Save', cancelLabel = 'Cancel', submitLoading, children, name: _n, size: _s, dismissible: _d, dirty: _dy, ...props }: any) =>
+  open === false
+    ? null
+    : React.createElement('div', { role: 'dialog', 'aria-label': typeof title === 'string' ? title : undefined, ...props },
+        React.createElement('h2', null, title),
+        description ? React.createElement('p', null, description) : null,
+        children,
+        formId
+          ? React.createElement('div', null,
+              React.createElement('button', { type: 'button', onClick: onClose }, cancelLabel),
+              React.createElement('button', { type: 'submit', form: formId, disabled: submitLoading }, submitLabel))
+          : null);
 export const Card = ({ children, title, actions, footer, padding: _p, onClick, ...props }: any) =>
   React.createElement(
     'div',
@@ -148,6 +159,7 @@ const trailNode = (trail: any[] = []) => React.createElement(TrailNav, { trail }
 const pageShell = (testid: string) => ({
   title, description, trail, meta, status, filters, toolbarEnd, secondaryActions, headerSecondaryActions, primaryAction,
   kpis, primary, secondary, bottom, views, search, tabs, activeTab, onTabChange, sidePanel, children, loading,
+  filterConfig, isEmpty, empty, pagination, footer,
 }: any) =>
   React.createElement(
     'section',
@@ -167,12 +179,22 @@ const pageShell = (testid: string) => ({
     tabs && tabs.length
       ? React.createElement(Tabs, { items: tabs, value: activeTab, onChange: onTabChange, name: 'Sections' })
       : null,
+    filterConfig
+      ? filterConfig.fields.map((f: any) =>
+          React.createElement(Select, {
+            key: f.key, name: f.key, 'aria-label': f.label, value: filterConfig.values[f.key] ?? '',
+            options: [{ value: '', label: `All ${f.label}` }, ...(f.options ?? [])],
+            onChange: (e: any) => filterConfig.onChange({ ...filterConfig.values, [f.key]: e.target.value }),
+          }))
+      : null,
     kpis ?? null,
     primary ?? null,
     secondary ?? null,
     bottom ?? null,
     // Real Comb templates swap children for a busy skeleton while loading.
-    loading ? React.createElement('div', { 'data-slot': 'loading', 'aria-busy': 'true' }, React.createElement('span', { className: 'sr-only' }, 'Loading…')) : children,
+    loading ? React.createElement('div', { 'data-slot': 'loading', 'aria-busy': 'true' }, React.createElement('span', { className: 'sr-only' }, 'Loading…')) : (isEmpty && empty ? empty : children),
+    pagination ?? null,
+    footer ? React.createElement('footer', null, footer) : null,
     sidePanel ?? null,
   );
 export const DashboardPageTemplate = pageShell('dashboard-page-template');
@@ -191,4 +213,43 @@ export const DataTable = ({ columns = [], rows = [], rowKey, ...props }: any) =>
   React.createElement('div', { 'data-testid': props['data-testid'] ?? 'data-table' },
     rows.map((r: any, i: number) =>
       React.createElement('div', { key: rowKey ? rowKey(r) : i, role: 'row' },
-        columns.map((c: any) => React.createElement('span', { key: c.key, 'data-col': c.key }, c.render ? c.render(r) : r[c.key])))));
+        columns.map((c: any) => React.createElement('span', { key: c.key, 'data-col': c.key }, c.render ? c.render(r) : r[c.key])),
+        props.rowActions ? props.rowActions(r).map((i: any) => React.createElement('button', { key: i.label, type: 'button', onClick: i.onSelect }, i.label)) : null)));
+
+
+// ===== Home v2 pieces (BriefCard, SummaryRows, Link, Textarea, DateRangePicker, Pagination) =====
+export const Link = ({ href, onNavigate, children }: any) =>
+  React.createElement('a', { href, onClick: (e: any) => { if (onNavigate) { e.preventDefault(); onNavigate(href); } } }, children);
+export const SummaryRows = ({ rows = [] }: any) =>
+  React.createElement('dl', null, rows.filter((r: any) => !r.hidden).map((r: any, i: number) =>
+    React.createElement('div', { key: r.key ?? i, 'data-row': r.key },
+      React.createElement('dt', null, r.label), React.createElement('dd', { 'data-testid': r['data-testid'] }, r.value))));
+export const Textarea = ({ label, error, hint, name, onChange, value }: any) =>
+  React.createElement('label', null, label,
+    React.createElement('textarea', { name, value, onChange, 'aria-label': label }),
+    error ? React.createElement('span', { role: 'alert' }, error) : null,
+    hint ? React.createElement('span', null, hint) : null);
+export const Pagination = ({ currentPage, totalPages, onPageChange }: any) =>
+  React.createElement('nav', { 'aria-label': 'Pagination' },
+    React.createElement('span', null, `Page ${currentPage} of ${totalPages}`),
+    React.createElement('button', { type: 'button', onClick: () => onPageChange(currentPage + 1) }, 'Next page'));
+export const formatCompareRange = (r: any) => `${r.start}..${r.end}`;
+export const DateRangePicker = ({ presets = [], onChange, compare, value }: any) =>
+  React.createElement('div', { 'data-testid': 'range-picker', 'data-start': value?.start, 'data-end': value?.end, 'data-compare': compare?.mode },
+    presets.map((p: any) => React.createElement('button', { key: p.label, type: 'button', onClick: () => onChange?.(p.getRange(new Date())) }, p.label)),
+    (compare?.options ?? []).map((o: any) => React.createElement('button', { key: o.value, type: 'button', onClick: () => compare.onModeChange(o.value, null) }, o.label)));
+export const BriefCard = ({ title, description, segments = [], segment, onSegmentChange, aside, generatedAt, onRefresh, refreshing, refreshLabel = 'Refresh now' }: any) => {
+  const active = segments.find((s: any) => s.id === segment) ?? segments[0];
+  return React.createElement('section', { 'aria-label': title, 'data-testid': 'brief-card' },
+    React.createElement('h2', null, title), description ? React.createElement('p', null, description) : null,
+    React.createElement('div', { role: 'tablist' }, segments.map((s: any) =>
+      React.createElement('button', { key: s.id, role: 'tab', type: 'button', 'aria-selected': s.id === active?.id, onClick: () => onSegmentChange?.(s.id) }, `${s.label} ${s.count}`))),
+    active ? React.createElement('div', null,
+      React.createElement('p', { 'data-testid': 'brief-position' }, active.position),
+      active.issues.map((it: any) => React.createElement('div', { key: it.id, 'data-testid': 'brief-issue' },
+        React.createElement('span', null, it.issue), React.createElement('span', null, it.solution),
+        it.action ? React.createElement('button', { type: 'button', onClick: it.action.onClick }, it.action.label) : null))) : null,
+    aside ?? null,
+    generatedAt ? React.createElement('span', null, generatedAt) : null,
+    onRefresh ? React.createElement('button', { type: 'button', onClick: onRefresh, disabled: refreshing }, refreshLabel) : null);
+};

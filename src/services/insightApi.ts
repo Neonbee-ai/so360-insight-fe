@@ -12,6 +12,10 @@ import type {
     TrendData,
     KpiTarget,
     CorrelationPair,
+    OverviewCardsResponse,
+    OverviewPeriod,
+    OverviewCompare,
+    StructuredAiSummary,
 } from '../types/insight';
 
 // Bounded TTL cache for API responses — prevents re-fetches on tab switches and
@@ -148,6 +152,11 @@ class InsightApiClient {
         severity?: string;
         module_code?: string;
         unresolved_only?: boolean;
+        /** Home v2: finance | revenue | execution | delivery | workforce. */
+        segment?: string;
+        /** Home v2: unresolved (server default) | resolved | all. Wins over `unresolved_only`. */
+        status?: 'unresolved' | 'resolved' | 'all';
+        search?: string;
         page?: number;
         limit?: number;
     }): Promise<AlertsResponse> {
@@ -157,11 +166,27 @@ class InsightApiClient {
         });
     }
 
-    async resolveAlert(alertId: string, resolutionNote?: string): Promise<Alert> {
+    /** The server rejects a blank note (400); callers collect it in the Resolve dialog. */
+    async resolveAlert(alertId: string, resolutionNote: string): Promise<Alert> {
         const response = await this.client.post<Alert>(`/alert/resolve/${alertId}`, {
             resolution_note: resolutionNote,
         });
+        invalidateCache('alerts:');
         return response.data;
+    }
+
+    // ===== OVERVIEW V2 =====
+
+    async getOverviewCards(period: OverviewPeriod, compare: OverviewCompare): Promise<OverviewCardsResponse> {
+        return cachedGet(`overview-cards:${period}:${compare}`, async () => {
+            const response = await this.client.get<OverviewCardsResponse>('/overview/cards', { params: { period, compare } });
+            return response.data;
+        });
+    }
+
+    /** Structured executive brief of one segment: `{current_position, issues[], generated_at, next_refresh_at}`. */
+    async getStructuredSummary(segmentCode: string): Promise<StructuredAiSummary> {
+        return this.getAiSummary(segmentCode);
     }
 
     async getContextInsights(entityType: string, entityId: string): Promise<any> {

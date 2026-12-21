@@ -28,11 +28,9 @@ vi.mock('../services/insightApi', () => ({
 vi.mock('./KPICard', () => ({ KPICard: (p: any) => <div data-testid="kpi-card">{p.kpi.kpi_name}</div> }));
 vi.mock('./AlertCard', () => ({ AlertCard: (p: any) => <div data-testid="alert-card">{p.alert.title}</div> }));
 vi.mock('./NeuraSummaryCard', () => ({ NeuraSummaryCard: (p: any) => <div data-testid="neura-card">{p.title}</div> }));
-vi.mock('./ModuleCoveragePanel', () => ({ ModuleCoveragePanel: () => <div data-testid="module-coverage" /> }));
 vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({}) }));
 
 import { AtAGlanceView } from './AtAGlanceView';
-import { SEGMENT_MODULE_DEPS } from '../constants/moduleMapping';
 import { insightApi } from '../services/insightApi';
 
 const mockApi = insightApi as any;
@@ -49,8 +47,8 @@ const deliverySegment = {
   trend: 'stable' as const,
 };
 
-const renderView = (onSegmentClick = vi.fn()) =>
-  render(<AtAGlanceView segments={[deliverySegment]} onSegmentClick={onSegmentClick} />);
+const renderView = (onSegmentClick = vi.fn(), visible = true) =>
+  render(<AtAGlanceView segments={[{ ...deliverySegment, visible }]} onSegmentClick={onSegmentClick} />);
 
 describe('Delivery segment for fulfillment-only tenants (BDD)', () => {
   beforeEach(() => {
@@ -104,8 +102,8 @@ describe('Delivery segment for fulfillment-only tenants (BDD)', () => {
       expect(screen.queryByText('Delivery Overview')).not.toBeInTheDocument();
     });
 
-    it('When the API still returns the Delivery segment / Then its segment card is hidden', async () => {
-      renderView();
+    it('When the API returns the Delivery segment with visible=false / Then its segment card is hidden', async () => {
+      renderView(vi.fn(), false);
       await waitFor(() => expect(screen.getByText('Business segments')).toBeInTheDocument());
       expect(screen.queryByText('Delivery')).not.toBeInTheDocument();
     });
@@ -117,17 +115,5 @@ describe('Delivery segment for fulfillment-only tenants (BDD)', () => {
       renderView();
       await waitFor(() => expect(screen.getByText('Delivery Overview')).toBeInTheDocument());
     });
-  });
-});
-
-describe('SEGMENT_MODULE_DEPS delivery (BDD)', () => {
-  it('Given the segment map / When Delivery is looked up / Then fulfillment unlocks it alongside the existing modules', () => {
-    expect(SEGMENT_MODULE_DEPS.delivery).toEqual(
-      expect.arrayContaining(['inventory', 'procurement', 'dailystore', 'fulfillment']),
-    );
-  });
-
-  it('Given the segment map / When Revenue is looked up / Then fulfillment does not unlock it', () => {
-    expect(SEGMENT_MODULE_DEPS.revenue).not.toContain('fulfillment');
   });
 });

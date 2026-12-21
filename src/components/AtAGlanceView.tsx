@@ -1,16 +1,13 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { TrendingUp, TrendingDown, Minus, AlertCircle } from 'lucide-react';
 import { getInsightIcon } from '../constants/iconMap';
-import { KPICard } from './KPICard';
 import { AlertCard } from './AlertCard';
 import { NeuraSummaryCard } from './NeuraSummaryCard';
-import { ModuleCoveragePanel } from './ModuleCoveragePanel';
 import { toast, Card, Grid, Stack, EmptyState, KpiCard } from '@so360/design-system';
 import { insightApi } from '../services/insightApi';
 import { manufacturingApi, buildManufacturingHeaders } from '../services/manufacturingApi';
-import type { SegmentSummary, KPI, Alert, AiSummarySections, CorrelationPair } from '../types/insight';
+import type { SegmentSummary, Alert, AiSummarySections } from '../types/insight';
 import { useModules, useFeatureFlags, useShellBridge, useShell } from '@so360/shell-context';
-import { SEGMENT_MODULE_DEPS } from '../constants/moduleMapping';
 import { Factory } from 'lucide-react';
 
 // Compact Manufacturing card for At-a-Glance — fetches summary directly from
@@ -89,12 +86,8 @@ export const AtAGlanceView: React.FC<AtAGlanceViewProps> = ({ segments, onSegmen
     const flagsLoaded = shell?.effectiveFlagsLoaded;
     const canShowAiSummary = flagsLoaded && (isFeatureEnabled('action:insight:ai_summary') ?? true);
     const canRegenerate = flagsLoaded && (isFeatureEnabled('action:insight:ai_summary_regenerate') ?? true);
-    const canShowCorrelations = flagsLoaded && (isFeatureEnabled('submodule:insight:analytics') ?? true);
     const stripPrefix = (code: string) => code.replace('module:', '');
-    const [topKPIs, setTopKPIs] = useState<KPI[]>([]);
-    const [kpiNameMap, setKpiNameMap] = useState<Map<string, string>>(new Map());
     const [criticalAlerts, setCriticalAlerts] = useState<Alert[]>([]);
-    const [correlations, setCorrelations] = useState<CorrelationPair[]>([]);
 
     // Determine which summary cards to show based on enabled modules
     const visibleCardConfigs = useMemo(
@@ -148,90 +141,13 @@ export const AtAGlanceView: React.FC<AtAGlanceViewProps> = ({ segments, onSegmen
         }
     }, [canShowAiSummary]);
 
-    useEffect(() => {
-        if (!canShowCorrelations) return;
-        insightApi.getCorrelations()
-            .then(setCorrelations)
-            .catch((err) => console.error('Failed to fetch correlations:', err));
-    }, [canShowCorrelations]);
-
+    // Only the critical-alerts strip is loaded here; the KPI wall and correlations panels were removed (PLAN 5.1).
     const fetchAtAGlanceData = async () => {
         try {
-            // Progressive render: the /segments payload already carries each
-            // segment's primary KPI, so paint those immediately and refine with
-            // full segment details when they arrive (instead of holding the
-            // skeleton until every per-segment request settles).
-            const seed = segments
-                .map((s) => s.primary_kpi)
-                .filter((kpi): kpi is KPI => kpi !== null)
-                .slice(0, 12);
-            if (seed.length > 0) {
-                setTopKPIs(seed);
-            }
-
-            // Only fetch segments whose required modules are enabled
-            const enabledSegments = segments.filter(s => {
-                const deps = SEGMENT_MODULE_DEPS[s.segment_code];
-                if (!deps) return true;
-                return deps.some(mod => isModuleEnabled(mod));
-            });
-
-            // Alerts and segment details are independent: fetch them in parallel
-            // (was alerts -> details, a serial waterfall). One failing segment no
-            // longer discards the others.
-            const alertsPromise = insightApi
-                .getAlerts({ severity: 'critical,warning', unresolved_only: true, limit: 10 })
-                .then((alertsResponse) => {
-                    setCriticalAlerts(
-                        alertsResponse.data.filter((s: any) => isModuleEnabled(stripPrefix(s.module_code || '')))
-                    );
-                })
-                .catch((err) => console.error('Failed to fetch critical alerts:', err));
-
-            const settled = await Promise.allSettled(
-                enabledSegments.map((s) => insightApi.getSegmentDetail(s.segment_code))
-            );
-            await alertsPromise;
-            const segmentDetails = settled
-                .filter((r): r is PromiseFulfilledResult<Awaited<ReturnType<typeof insightApi.getSegmentDetail>>> => r.status === 'fulfilled')
-                .map((r) => r.value);
-            if (segmentDetails.length === 0 && enabledSegments.length > 0) {
-                throw new Error('No segment details could be loaded');
-            }
-
-            // Collect KPIs from enabled segments, filtered by enabled module
-            const allKPIs = segmentDetails
-                .flatMap((segment) => segment.kpis)
-                .filter((kpi: any) => isModuleEnabled(stripPrefix(kpi.module_code || '')));
-
-            // Build kpi_code -> kpi_name lookup for the correlations panel (Related
-            // Movements), reusing the KPI list already loaded here rather than
-            // fetching names separately.
-            setKpiNameMap(new Map(allKPIs.map((kpi) => [kpi.kpi_code, kpi.kpi_name])));
-
-            // Filter to important KPIs (critical trends or high priority)
-            const importantKPIs = allKPIs
-                .filter(
-                    (kpi) =>
-                        kpi.trend !== 'stable' || // Include trending KPIs
-                        kpi.category === 'critical' // Include critical category
-                )
-                .sort((a, b) => {
-                    // Sort by: critical first, then by trend percentage
-                    if (a.category === 'critical' && b.category !== 'critical') return -1;
-                    if (b.category === 'critical' && a.category !== 'critical') return 1;
-                    return Math.abs(b.trend_percentage || 0) - Math.abs(a.trend_percentage || 0);
-                })
-                .slice(0, 12); // Top 12 most important
-
-            setTopKPIs(importantKPIs.length > 0 ? importantKPIs : allKPIs.slice(0, 12));
+            const alertsResponse = await insightApi.getAlerts({ severity: 'critical,warning', unresolved_only: true, limit: 10 });
+            setCriticalAlerts(alertsResponse.data.filter((s: any) => isModuleEnabled(stripPrefix(s.module_code || ''))));
         } catch (err) {
-            console.error('Failed to fetch at-a-glance data:', err);
-            // Fallback to primary KPIs if full fetch fails
-            const allPrimaryKPIs = segments
-                .map((s) => s.primary_kpi)
-                .filter((kpi): kpi is KPI => kpi !== null);
-            setTopKPIs(allPrimaryKPIs.slice(0, 12));
+            console.error('Failed to fetch critical alerts:', err);
         }
     };
 
@@ -360,7 +276,7 @@ export const AtAGlanceView: React.FC<AtAGlanceViewProps> = ({ segments, onSegmen
 
     const handleResolveAlert = async (alertId: string) => {
         try {
-            await insightApi.resolveAlert(alertId);
+            await insightApi.resolveAlert(alertId, 'Resolved from the at-a-glance view');
             toast.success('Alert resolved');
             setCriticalAlerts((prev) => prev.filter((s) => s.id !== alertId));
         } catch (err) {
@@ -418,11 +334,7 @@ export const AtAGlanceView: React.FC<AtAGlanceViewProps> = ({ segments, onSegmen
             {/* Section 2: Segment Summary Cards */}
             <Card title="Business segments">
                 <Grid>
-                    {segments.filter(s => {
-                        const deps = SEGMENT_MODULE_DEPS[s.segment_code];
-                        if (!deps) return true;
-                        return deps.some(mod => isModuleEnabled(mod));
-                    }).map((segment) => (
+                    {segments.filter(s => s.visible !== false).map((segment) => (
                         <Grid.Item key={segment.segment_code} span={4}>
                             <KpiCard
                                 name={segment.segment_code}
@@ -453,37 +365,6 @@ export const AtAGlanceView: React.FC<AtAGlanceViewProps> = ({ segments, onSegmen
                 </Grid>
             </Card>
 
-            {/* Section 3: Important KPIs Across All Segments */}
-            {topKPIs.length > 0 && (
-                <Card title="Important KPIs Across All Segments">
-                    <Grid>
-                        {topKPIs.map((kpi) => (
-                            <Grid.Item key={kpi.kpi_code} span={3}>
-                                <KPICard kpi={kpi} />
-                            </Grid.Item>
-                        ))}
-                    </Grid>
-                </Card>
-            )}
-
-            {/* Section 3b: Related Movements (cross-KPI correlations) — bonus insight, no empty state */}
-            {canShowCorrelations && correlations.length > 0 && (
-                <Card title="Related movements">
-                    <Stack gap="tight">
-                        {correlations.map((pair) => {
-                            const nameA = kpiNameMap.get(pair.kpi_code_a) || pair.kpi_code_a;
-                            const nameB = kpiNameMap.get(pair.kpi_code_b) || pair.kpi_code_b;
-                            const arrow = pair.direction === 'same' ? '↑↑' : '↕';
-                            return (
-                                <p key={`${pair.kpi_code_a}:${pair.kpi_code_b}`} className="text-sm text-fg-muted">
-                                    {nameA} {arrow} moved with {nameB} (r={pair.correlation.toFixed(2)}, {pair.direction})
-                                </p>
-                            );
-                        })}
-                    </Stack>
-                </Card>
-            )}
-
             {/* Section 4: Critical Alerts */}
             {criticalAlerts.length > 0 ? (
                 <Card title={`Critical Alerts (${criticalAlerts.length})`}>
@@ -496,9 +377,6 @@ export const AtAGlanceView: React.FC<AtAGlanceViewProps> = ({ segments, onSegmen
             ) : (
                 <EmptyState icon={AlertCircle} title="No critical alerts at this time" />
             )}
-
-            {/* Section 5: Module Coverage */}
-            <ModuleCoveragePanel />
         </Stack>
     );
 };

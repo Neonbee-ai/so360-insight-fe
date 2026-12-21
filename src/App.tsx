@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react';
-import { Routes, Route, Navigate, useParams, useNavigate } from 'react-router-dom';
-import { useShellBridge } from '@so360/shell-context';
+import { Routes, Route, Navigate, useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useShellBridge, useFeatureFlags } from '@so360/shell-context';
+import { OVERVIEW_V2_FLAG } from './utils/overviewV2';
 import { Button, CombScope, FeatureRoute, Skeleton } from '@so360/design-system';
 import { MfeShellInitializer } from './components/MfeShellInitializer';
 import RecordNotFound from './components/RecordNotFound';
@@ -14,8 +15,11 @@ const InsightDashboard = lazy(() =>
 const MyPipelinePage = lazy(() =>
     import('./pages/MyPipelinePage').then(m => ({ default: m.MyPipelinePage }))
 );
-const AlertsPage = lazy(() =>
-    import('./pages/AlertsPage').then(m => ({ default: m.AlertsPage }))
+const SignalsPage = lazy(() =>
+    import('./pages/SignalsPage').then(m => ({ default: m.SignalsPage }))
+);
+const InsightOverviewV2 = lazy(() =>
+    import('./pages/InsightOverviewV2').then(m => ({ default: m.InsightOverviewV2 }))
 );
 
 // Lightweight fallback shown while a lazy route chunk loads. Mirrors the
@@ -130,6 +134,21 @@ const MyPipelineRoute: React.FC = () => {
     );
 };
 
+// `/` renders Overview v2 when submodule:insight:overview_v2 is on, else the legacy dashboard. Segment drill-down
+// routes (/insight/:segmentCode) always use InsightDashboard.
+/** Old /insight/alerts links land on /insight/signals (keeps the module prefix and query string). */
+export const AlertsRedirect: React.FC = () => {
+    const location = useLocation();
+    return <Navigate to={`${location.pathname.replace(/\/alerts\/?$/, '/signals')}${location.search}`} replace />;
+};
+
+export const OverviewRoute: React.FC = () => {
+    const shell = useShellBridge();
+    const { isFeatureEnabled } = useFeatureFlags();
+    if (shell && shell.effectiveFlagsLoaded === false) return <RouteFallback />;
+    return isFeatureEnabled(OVERVIEW_V2_FLAG) ? <InsightOverviewV2 /> : <InsightDashboard />;
+};
+
 function App() {
     const navigate = useNavigate();
     return (
@@ -137,11 +156,11 @@ function App() {
         <MfeShellInitializer>
             <Suspense fallback={<RouteFallback />}>
                 <Routes>
-                    <Route path="/" element={<InsightDashboard />} />
-                    <Route path="alerts" element={<PermissionGuard permission="analytics.view"><AlertsPage /></PermissionGuard>} />
+                    <Route path="/" element={<OverviewRoute />} />
 
-                    {/* Shell nav entry "Signals" (/insight/signals) is the alerts page; without this it fell into :segmentCode -> not found. */}
-                    <Route path="signals" element={<PermissionGuard permission="analytics.view"><AlertsPage /></PermissionGuard>} />
+                    {/* Signals (/insight/signals) is the alerts page; the old /alerts path redirects here. Both before :segmentCode. */}
+                    <Route path="alerts" element={<AlertsRedirect />} />
+                    <Route path="signals" element={<PermissionGuard permission="analytics.view"><SignalsPage /></PermissionGuard>} />
 
                     <Route path="my-pipeline" element={<PermissionGuard permission="analytics.view"><MyPipelineRoute /></PermissionGuard>} />
 

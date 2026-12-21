@@ -34,5 +34,8 @@ export const useFormatters = (opts?: any) => {
     formatPercent,
     formatPercentage: (v: number, decimals?: number) => formatPercentage(v, locale, decimals),
     formatDateTime,
+    formatCompactCurrency: (v: number) => `${currency} ${new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(v)}`,
+    currency,
+    locale,
   };
 };

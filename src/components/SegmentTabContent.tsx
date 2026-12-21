@@ -195,7 +195,7 @@ export const SegmentTabContent: React.FC<SegmentTabContentProps> = ({ segmentCod
 
     const handleResolveAlert = async (alertId: string) => {
         try {
-            await insightApi.resolveAlert(alertId);
+            await insightApi.resolveAlert(alertId, 'Resolved from the segment view');
             toast.success('Alert resolved');
             if (segment) {
                 setSegment({

@@ -1,0 +1,199 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+    DashboardPageTemplate, DateRangePicker, EmptyState, Grid, SegmentedControl, toast, formatCompareRange,
+    type DateRange, type DateRangePreset,
+} from '@so360/design-system';
+import { useFormatters } from '@so360/formatters';
+import { useFeatureFlags, useModules, useShell, useShellBridge } from '@so360/shell-context';
+import { insightApi } from '../services/insightApi';
+import type { Alert, OverviewCardsResponse, OverviewPeriod, SegmentSummary } from '../types/insight';
+import {
+    PERIOD_LABEL, compareFromApi, compareToApi, periodFromRange, visibleReports,
+} from '../utils/overviewV2';
+import { ExecutiveSummary } from '../components/overview/ExecutiveSummary';
+import { QuestionCard } from '../components/overview/QuestionCard';
+import { ReportsCard } from '../components/overview/ReportsCard';
+import { ResolveSignalModal } from '../components/overview/ResolveSignalModal';
+
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const toDate = (t: Date): string => iso(t);
+
+/** Period-to-date presets: each one maps back to the API's month | quarter | year. */
+export const PERIOD_PRESETS: DateRangePreset[] = [
+    { label: 'This month', getRange: (t) => ({ start: iso(new Date(t.getFullYear(), t.getMonth(), 1)), end: toDate(t) }) },
+    { label: 'This quarter', getRange: (t) => ({ start: iso(new Date(t.getFullYear(), Math.floor(t.getMonth() / 3) * 3, 1)), end: toDate(t) }) },
+    { label: 'This year', getRange: (t) => ({ start: iso(new Date(t.getFullYear(), 0, 1)), end: toDate(t) }) },
+];
+
+/** Drill-down link under each question card (module report pages). */
+const CARD_LINKS: Record<string, { label: string; to: string }> = {
+    profit: { label: 'Profit and loss', to: '/accounting/statements' },
+    cash: { label: 'Cash flow forecast', to: '/accounting/statements' },
+    sales: { label: 'Sales by product', to: '/crm/reports/sales' },
+    pipeline: { label: 'Pipeline report', to: '/crm/reports/sales' },
+    delivery: { label: 'Fulfilment report', to: '/fulfillment' },
+};
+
+/** /insight Overview v2 (flag submodule:insight:overview_v2): executive summary, five question cards, reports. */
+export const InsightOverviewV2: React.FC = () => {
+    const navigate = useNavigate();
+    const shell = useShellBridge();
+    const { currentOrg, businessSettings } = useShell() as any;
+    const { isModuleEnabled } = useModules();
+    const { isFeatureEnabled } = useFeatureFlags();
+    const fmt = useFormatters({
+        currency: businessSettings?.base_currency || 'USD',
+        locale: businessSettings?.document_language || 'en-US',
+        timezone: businessSettings?.timezone || 'UTC',
+    });
+
+    const [period, setPeriod] = useState<OverviewPeriod>('month');
+    const [compare, setCompare] = useState<'none' | 'previous_period' | 'last_year'>('previous_period');
+    const [data, setData] = useState<OverviewCardsResponse | null>(null);
+    const [segments, setSegments] = useState<SegmentSummary[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [resolving, setResolving] = useState<Alert | null>(null);
+    const [resolveBusy, setResolveBusy] = useState(false);
+    const [reloadKey, setReloadKey] = useState(0);
+
+    const load = useCallback(async () => {
+        setLoading(true);
+        setError(null);
+        try {
+            const [cards, segs] = await Promise.all([
+                insightApi.getOverviewCards(period, compareToApi(compare)),
+                insightApi.getSegments(),
+            ]);
+            setData(cards);
+            setSegments(segs);
+        } catch (err: any) {
+            setError(err?.response?.data?.message || err?.message || 'Failed to load the overview');
+        } finally {
+            setLoading(false);
+        }
+    }, [period, compare]);
+
+    useEffect(() => { void load(); }, [load]);
+
+    const flagsLoaded = shell?.effectiveFlagsLoaded;
+    const canRefresh = Boolean(flagsLoaded && (isFeatureEnabled('action:insight:ai_summary_regenerate') ?? true));
+    const canResolve = Boolean(flagsLoaded && (isFeatureEnabled('action:insight:signals:resolve') ?? true));
+    const hasPermission = (code: string) => Boolean(shell?.hasPermission?.(code) ?? shell?.hasAnyPermission?.(code));
+    const reports = useMemo(() => visibleReports(isModuleEnabled, hasPermission), [isModuleEnabled, shell]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const range: DateRange = data ? { start: data.period.range.from, end: data.period.range.to } : { start: '', end: '' };
+    const compareText = data?.compare.range ? `vs ${formatCompareRange({ start: data.compare.range.from, end: data.compare.range.to })}` : '';
+    const formatters = { compactCurrency: (n: number) => fmt.formatCompactCurrency(n).replace(/^[^\d-]+/, ''), number: (n: number) => fmt.formatNumber(n) };
+
+    const confirmResolve = async (note: string) => {
+        if (!resolving) return;
+        setResolveBusy(true);
+        try {
+            await insightApi.resolveAlert(resolving.id, note);
+            toast.success('Signal resolved');
+            setResolving(null);
+            setReloadKey((k) => k + 1);
+        } catch {
+            /* the API client already toasted the failure */
+        } finally {
+            setResolveBusy(false);
+        }
+    };
+
+    const cards = data?.cards ?? {};
+    const orgName = currentOrg?.name ?? '';
+    const description = [orgName, data ? `as of ${fmt.formatDateTime(data.as_of)}` : ''].filter(Boolean).join(' · ');
+
+    return (
+        <>
+            <DashboardPageTemplate
+                trail={[]}
+                title="Insight"
+                description={description}
+                loading={loading && !data}
+                filters={
+                    <>
+                        <SegmentedControl
+                            name="overview-period"
+                            aria-label="Period"
+                            value={period}
+                            onChange={(v) => setPeriod(v as OverviewPeriod)}
+                            options={[
+                                { value: 'month', label: 'This month' },
+                                { value: 'quarter', label: 'Quarter' },
+                                { value: 'year', label: 'Year' },
+                            ]}
+                        />
+                        <DateRangePicker
+                            name="overview-range"
+                            aria-label="Date range"
+                            value={range}
+                            presets={PERIOD_PRESETS}
+                            onChange={(r) => {
+                                const next = data ? periodFromRange(r.start, data.period.range.to) : null;
+                                if (next) setPeriod(next);
+                            }}
+                            compare={{
+                                mode: compare,
+                                options: [
+                                    { value: 'previous_period', label: 'Previous period' },
+                                    { value: 'last_year', label: 'Same days last year' },
+                                    { value: 'none', label: 'No comparison' },
+                                ],
+                                onModeChange: (m) => setCompare(compareFromApi(compareToApi(m))),
+                            }}
+                        />
+                    </>
+                }
+                bottom={
+                    error ? (
+                        <EmptyState title="Failed to load the overview" description={error} action={{ label: 'Retry', onClick: () => void load() }} />
+                    ) : (
+                        <Grid columns="auto" gap="md">
+                            <Grid.Item span={12}>
+                                <ExecutiveSummary
+                                    segments={segments}
+                                    canRefresh={canRefresh}
+                                    canResolve={canResolve}
+                                    formatDateTime={fmt.formatDateTime}
+                                    onNavigate={navigate}
+                                    onResolve={setResolving}
+                                    reloadKey={reloadKey}
+                                />
+                            </Grid.Item>
+                            {(['profit', 'cash', 'sales', 'pipeline', 'delivery'] as const).map((key, i) => {
+                                const card = cards[key];
+                                if (!card) return null;
+                                return (
+                                    <Grid.Item key={key} span={i < 3 ? 4 : 6}>
+                                        <QuestionCard
+                                            card={card}
+                                            periodLabel={PERIOD_LABEL[period]}
+                                            compareLabel={compareText}
+                                            currency={fmt.currency}
+                                            formatters={formatters}
+                                            link={CARD_LINKS[key]}
+                                            onNavigate={navigate}
+                                        />
+                                    </Grid.Item>
+                                );
+                            })}
+                            <Grid.Item span={12}>
+                                <ReportsCard reports={reports} onNavigate={navigate} />
+                            </Grid.Item>
+                        </Grid>
+                    )
+                }
+            />
+            <ResolveSignalModal
+                open={resolving !== null}
+                signalTitle={resolving?.title}
+                busy={resolveBusy}
+                onClose={() => setResolving(null)}
+                onConfirm={confirmResolve}
+            />
+        </>
+    );
+};

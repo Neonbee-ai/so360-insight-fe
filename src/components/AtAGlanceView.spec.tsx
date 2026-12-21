@@ -38,9 +38,6 @@ vi.mock('./NeuraSummaryCard', () => ({
     <div data-testid="neura-card" data-degraded={String(!!props.degraded)}>{props.title}</div>
   ),
 }));
-vi.mock('./ModuleCoveragePanel', () => ({
-  ModuleCoveragePanel: () => <div data-testid="module-coverage" />,
-}));
 
 vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
   ok: true,
@@ -171,11 +168,23 @@ describe('AtAGlanceView', () => {
       });
     });
 
-    it('When KPIs available / Then shows important KPIs section', async () => {
+    it('When rendered / Then the removed panels (Important KPIs, Related movements, module coverage) are gone and correlations are not fetched', async () => {
       render(<AtAGlanceView segments={mockSegments} onSegmentClick={vi.fn()} />);
       await waitFor(() => {
-        expect(screen.getByText('Important KPIs Across All Segments')).toBeInTheDocument();
+        expect(screen.getByText('Business segments')).toBeInTheDocument();
       });
+      expect(screen.queryByText('Important KPIs Across All Segments')).not.toBeInTheDocument();
+      expect(screen.queryByText('Related movements')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('module-coverage')).not.toBeInTheDocument();
+      expect(mockApi.getCorrelations).not.toHaveBeenCalled();
+    });
+
+    it('When the server marks a segment not visible / Then its card is not shown', async () => {
+      render(<AtAGlanceView segments={[{ ...mockSegments[0], visible: false }, ...mockSegments.slice(1)]} onSegmentClick={vi.fn()} />);
+      await waitFor(() => {
+        expect(screen.getByText('Business segments')).toBeInTheDocument();
+      });
+      expect(screen.queryByText(mockSegments[0].segment_name)).not.toBeInTheDocument();
     });
 
     it('When the backend flags a summary as degraded (Neura failed, stale data served) / Then it is passed through to NeuraSummaryCard', async () => {
@@ -222,44 +231,4 @@ describe('AtAGlanceView', () => {
     });
   });
 
-  describe('Given correlations are available and analytics is enabled', () => {
-    it('When rendered / Then shows the Related Movements panel with resolved KPI names', async () => {
-      mockApi.getCorrelations.mockResolvedValue([
-        { kpi_code_a: 'r1', kpi_code_b: 'inv_turnover', correlation: 0.72, direction: 'inverse' },
-      ]);
-      render(<AtAGlanceView segments={mockSegments} onSegmentClick={vi.fn()} />);
-      await waitFor(() => {
-        expect(screen.getByText('Related movements')).toBeInTheDocument();
-      });
-      // 'Total Revenue' is resolved from the loaded KPI map (kpi_code r1);
-      // 'inv_turnover' has no matching KPI in the loaded map so falls back to its code.
-      expect(screen.getByText(/Total Revenue.*moved with inv_turnover.*r=0\.72, inverse/)).toBeInTheDocument();
-    });
-  });
-
-  describe('Given correlations are empty', () => {
-    it('When rendered / Then does not show the Related Movements panel', async () => {
-      mockApi.getCorrelations.mockResolvedValue([]);
-      render(<AtAGlanceView segments={mockSegments} onSegmentClick={vi.fn()} />);
-      await waitFor(() => {
-        expect(screen.getByText('Business segments')).toBeInTheDocument();
-      });
-      expect(screen.queryByText('Related movements')).not.toBeInTheDocument();
-    });
-  });
-
-  describe('Given analytics feature flag is disabled', () => {
-    it('When flags are resolved and feature is off / Then does not fetch or show correlations', async () => {
-      mockShell = { effectiveFlagsLoaded: true, isFeatureEnabled: (key: string) => key !== 'submodule:insight:analytics' };
-      mockApi.getCorrelations.mockResolvedValue([
-        { kpi_code_a: 'r1', kpi_code_b: 'inv_turnover', correlation: 0.72, direction: 'inverse' },
-      ]);
-      render(<AtAGlanceView segments={mockSegments} onSegmentClick={vi.fn()} />);
-      await waitFor(() => {
-        expect(screen.getByText('Business segments')).toBeInTheDocument();
-      });
-      expect(screen.queryByText('Related movements')).not.toBeInTheDocument();
-      expect(mockApi.getCorrelations).not.toHaveBeenCalled();
-    });
-  });
 });
