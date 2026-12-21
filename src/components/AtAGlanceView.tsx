@@ -5,6 +5,7 @@ import { AlertCard } from './AlertCard';
 import { NeuraSummaryCard } from './NeuraSummaryCard';
 import { toast, Card, Grid, Stack, EmptyState, KpiCard } from '@so360/design-system';
 import { insightApi } from '../services/insightApi';
+import { useResolveAlert } from './overview/useResolveAlert';
 import { manufacturingApi, buildManufacturingHeaders } from '../services/manufacturingApi';
 import type { SegmentSummary, Alert, AiSummarySections } from '../types/insight';
 import { useModules, useFeatureFlags, useShellBridge, useShell } from '@so360/shell-context';
@@ -274,15 +275,8 @@ export const AtAGlanceView: React.FC<AtAGlanceViewProps> = ({ segments, onSegmen
         }
     };
 
-    const handleResolveAlert = async (alertId: string) => {
-        try {
-            await insightApi.resolveAlert(alertId, 'Resolved from the at-a-glance view');
-            toast.success('Alert resolved');
-            setCriticalAlerts((prev) => prev.filter((s) => s.id !== alertId));
-        } catch (err) {
-            console.error('Failed to resolve alert:', err);
-        }
-    };
+    const { requestResolve, dialog: resolveDialog } = useResolveAlert((alertId) => setCriticalAlerts((prev) => prev.filter((s) => s.id !== alertId)));
+    const handleResolveAlert = (alertId: string) => requestResolve(alertId, criticalAlerts.find((a) => a.id === alertId)?.title);
 
     // No page-level busy state: segment cards render from props, KPIs/alerts fill in when
     // their (secondary) requests settle.
@@ -377,6 +371,7 @@ export const AtAGlanceView: React.FC<AtAGlanceViewProps> = ({ segments, onSegmen
             ) : (
                 <EmptyState icon={AlertCircle} title="No critical alerts at this time" />
             )}
+            {resolveDialog}
         </Stack>
     );
 };

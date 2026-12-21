@@ -1,5 +1,5 @@
 import React from 'react';
-import { Badge, Button, Card, Cluster, Link, Stack, SummaryRows } from '@so360/design-system';
+import { Badge, Button, Card, Cluster, Link, Stack, SummaryRows, TwoLineCell } from '@so360/design-system';
 import type { Alert } from '../../types/insight';
 import { SEVERITY_LABEL, SEVERITY_TONE, moduleLabel, primaryAction } from '../../utils/overviewV2';
 
@@ -35,7 +35,7 @@ export const ActionAlertsPanel: React.FC<ActionAlertsPanelProps> = ({ alerts, to
                                 tone: 'muted',
                             }]}
                         />
-                        <span className="text-nb-body text-fg">{a.title}</span>
+                        <TwoLineCell primary={a.title} />
                         <Cluster gap="tight">
                             {main && <Button size="sm" variant="primary" onClick={() => onNavigate(main.path)}>{main.label}</Button>}
                             {more && <Button size="sm" variant="secondary" onClick={() => onNavigate(more.path)}>{more.label}</Button>}

@@ -41,7 +41,7 @@ export interface MetricFormatters {
 
 export function formatMetric(m: Pick<OverviewMetric, 'unit' | 'value'>, f: MetricFormatters): string {
     if (m.unit === 'currency') return f.compactCurrency(m.value);
-    if (m.unit === 'percent') return `${(Math.round(m.value * 10) / 10).toFixed(1)}%`;
+    if (m.unit === 'percent') return `${f.number(Math.round(m.value * 10) / 10)}%`;
     return f.number(m.value);
 }
 
@@ -134,9 +134,9 @@ export const REPORT_LINKS: ReportLink[] = [
     { id: 'pnl', label: 'Profit and loss', area: 'Finance', moduleId: 'accounting', permission: 'reports.view', to: '/accounting/statements', verified: true },
     { id: 'balance', label: 'Balance sheet', area: 'Finance', moduleId: 'accounting', permission: 'reports.view', to: '/accounting/statements', verified: true },
     { id: 'aged', label: 'Aged receivables', area: 'Finance', moduleId: 'accounting', permission: 'invoices.read', to: '/accounting/invoices', verified: false },
-    { id: 'vat', label: 'VAT summary', area: 'Finance', moduleId: 'accounting', permission: 'reports.view', to: '/accounting/tax-management', verified: true },
+    { id: 'vat', label: 'VAT summary', area: 'Finance', moduleId: 'accounting', permission: 'compliance.read', to: '/accounting/tax-management', verified: true },
     { id: 'sales', label: 'Sales by customer', area: 'Sales', moduleId: 'crm', permission: 'deals.read', to: '/crm/reports/sales', verified: true },
-    { id: 'stock', label: 'Stock valuation', area: 'Inventory', moduleId: 'inventory', permission: 'inventory.read', to: '/inventory', verified: false },
+    { id: 'stock', label: 'Stock valuation', area: 'Inventory', moduleId: 'inventory', permission: 'stock.view', to: '/inventory', verified: false },
     { id: 'projects', label: 'Project profitability', area: 'Projects', moduleId: 'projects', permission: 'projects.read', to: '/projects', verified: false },
     { id: 'people', label: 'Headcount and payroll', area: 'People', moduleId: 'people', permission: 'payroll.read', to: '/people/payroll/reports', verified: true },
 ];

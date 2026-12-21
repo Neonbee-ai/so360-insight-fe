@@ -43,9 +43,9 @@ export const InsightOverviewV2: React.FC = () => {
     const { isModuleEnabled } = useModules();
     const { isFeatureEnabled } = useFeatureFlags();
     const fmt = useFormatters({
-        currency: businessSettings?.base_currency || 'USD',
-        locale: businessSettings?.document_language || 'en-US',
-        timezone: businessSettings?.timezone || 'UTC',
+        currency: businessSettings?.base_currency,
+        locale: businessSettings?.document_language,
+        timezone: businessSettings?.timezone,
     });
 
     const [period, setPeriod] = useState<OverviewPeriod>('month');

@@ -27,9 +27,9 @@ describe('deltaTone / deltaText', () => {
 
 describe('formatMetric', () => {
     const f = { compactCurrency: (n: number) => `C${n}`, number: (n: number) => `N${n}` };
-    it('Given each unit / When formatted / Then currency is compact, percent has one decimal, count is a number', () => {
+    it('Given each unit / When formatted / Then currency is compact, percent uses the org number format at one decimal, count is a number', () => {
         expect(formatMetric({ unit: 'currency', value: 86400 }, f)).toBe('C86400');
-        expect(formatMetric({ unit: 'percent', value: 91.24 }, f)).toBe('91.2%');
+        expect(formatMetric({ unit: 'percent', value: 91.24 }, f)).toBe('N91.2%');
         expect(formatMetric({ unit: 'count', value: 6 }, f)).toBe('N6');
     });
 });

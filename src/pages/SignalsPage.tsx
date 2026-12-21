@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle } from 'lucide-react';
 import {
-    Badge, Button, Cluster, DataTable, EmptyState, ListPageTemplate, Pagination, SegmentedControl, toast,
+    Badge, Button, Cluster, DataTable, EmptyState, ListPageTemplate, Pagination, SegmentedControl, TwoLineCell, toast,
     type DataTableColumn, type FilterValues,
 } from '@so360/design-system';
 import { useFormatters } from '@so360/formatters';
@@ -27,9 +27,9 @@ export const SignalsPage: React.FC = () => {
     const { isModuleEnabled } = useModules();
     const { isFeatureEnabled } = useFeatureFlags();
     const fmt = useFormatters({
-        currency: businessSettings?.base_currency || 'USD',
-        locale: businessSettings?.document_language || 'en-US',
-        timezone: businessSettings?.timezone || 'UTC',
+        currency: businessSettings?.base_currency,
+        locale: businessSettings?.document_language,
+        timezone: businessSettings?.timezone,
     });
     const flagsLoaded = shell?.effectiveFlagsLoaded;
     const canView = Boolean(flagsLoaded && (isFeatureEnabled('submodule:insight:signals') ?? true));
@@ -100,14 +100,12 @@ export const SignalsPage: React.FC = () => {
             key: 'signal',
             header: 'Signal',
             render: (a) => (
-                <>
-                    <span className="block font-medium text-fg">{a.title}</span>
-                    <span className="block text-nb-caption text-fg-muted">
-                        {a.resolved_at
-                            ? `Resolved by ${a.resolved_by_person?.name ?? 'a teammate'}${a.resolution_note ? `: ${a.resolution_note}` : ''}`
-                            : a.description}
-                    </span>
-                </>
+                <TwoLineCell
+                    primary={a.title}
+                    secondary={a.resolved_at
+                        ? `Resolved by ${a.resolved_by_person?.name ?? 'Someone'}${a.resolution_note ? `: ${a.resolution_note}` : ''}`
+                        : a.description}
+                />
             ),
         },
         { key: 'module', header: 'Module', hideBelow: 'medium', render: (a) => moduleLabel(a.module_code) },

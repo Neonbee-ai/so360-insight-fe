@@ -14,6 +14,7 @@ import { WorkforceCharts } from './segments/WorkforceCharts';
 import { FinanceCharts } from './segments/FinanceCharts';
 import { NeuraSummaryCard } from './NeuraSummaryCard';
 import { insightApi } from '../services/insightApi';
+import { useResolveAlert } from './overview/useResolveAlert';
 import { useModules, useFeatureFlags, useShellBridge } from '@so360/shell-context';
 import type { SegmentDetail, AiSummarySections } from '../types/insight';
 
@@ -193,20 +194,10 @@ export const SegmentTabContent: React.FC<SegmentTabContentProps> = ({ segmentCod
         return colorMap[colorScheme.primary] || 'text-fg-muted';
     };
 
-    const handleResolveAlert = async (alertId: string) => {
-        try {
-            await insightApi.resolveAlert(alertId, 'Resolved from the segment view');
-            toast.success('Alert resolved');
-            if (segment) {
-                setSegment({
-                    ...segment,
-                    signals: segment.signals.filter((s) => s.id !== alertId),
-                });
-            }
-        } catch (err) {
-            console.error('Failed to resolve alert:', err);
-        }
-    };
+    const { requestResolve, dialog: resolveDialog } = useResolveAlert((alertId) => {
+        setSegment((cur) => (cur ? { ...cur, signals: cur.signals.filter((s) => s.id !== alertId) } : cur));
+    });
+    const handleResolveAlert = (alertId: string) => requestResolve(alertId, segment?.signals.find((a) => a.id === alertId)?.title);
 
     const renderSegmentCharts = () => {
         if (!segment) return null;
@@ -369,6 +360,7 @@ export const SegmentTabContent: React.FC<SegmentTabContentProps> = ({ segmentCod
             {unresolvedAlerts.length === 0 && segment.kpis.length > 0 && (
                 <EmptyState icon={AlertCircle} title="No active alerts for this segment" />
             )}
+            {resolveDialog}
         </Stack>
     );
 };

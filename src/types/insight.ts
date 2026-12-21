@@ -198,6 +198,8 @@ export interface OverviewMetric {
     previous: number | null;
     change_pct: number | null;
     trend: 'up' | 'down' | 'stable' | null;
+    /** Share of the card total, 0..1 (per-row bar). Filled for profit, cash and pipeline rows; missing = no bar. */
+    share?: number | null;
 }
 
 export interface OverviewCard {
@@ -207,6 +209,8 @@ export interface OverviewCard {
     module_code: string;
     /** First metric is the headline number. */
     metrics: OverviewMetric[];
+    /** Trend of the headline, at most 12 points, `t` = UTC ISO. `[]` or missing = no sparkline (cash and pipeline are point-in-time). */
+    series?: { t: string; v: number }[];
 }
 
 export interface OverviewDateRange {
