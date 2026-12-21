@@ -233,7 +233,7 @@ export const Pagination = ({ currentPage, totalPages, onPageChange }: any) =>
   React.createElement('nav', { 'aria-label': 'Pagination' },
     React.createElement('span', null, `Page ${currentPage} of ${totalPages}`),
     React.createElement('button', { type: 'button', onClick: () => onPageChange(currentPage + 1) }, 'Next page'));
-export const formatCompareRange = (r: any) => `${r.start}..${r.end}`;
+export const formatCompareRange = (r: any, _locale?: string) => `${r.start}..${r.end}`;
 export const DateRangePicker = ({ presets = [], onChange, compare, value }: any) =>
   React.createElement('div', { 'data-testid': 'range-picker', 'data-start': value?.start, 'data-end': value?.end, 'data-compare': compare?.mode },
     presets.map((p: any) => React.createElement('button', { key: p.label, type: 'button', onClick: () => onChange?.(p.getRange(new Date())) }, p.label)),

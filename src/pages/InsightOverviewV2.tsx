@@ -84,7 +84,7 @@ export const InsightOverviewV2: React.FC = () => {
     const reports = useMemo(() => visibleReports(isModuleEnabled, hasPermission), [isModuleEnabled, shell]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const range: DateRange = data ? { start: data.period.range.from, end: data.period.range.to } : { start: '', end: '' };
-    const compareText = data?.compare.range ? `vs ${formatCompareRange({ start: data.compare.range.from, end: data.compare.range.to })}` : '';
+    const compareText = data?.compare.range ? `vs ${formatCompareRange({ start: data.compare.range.from, end: data.compare.range.to }, businessSettings?.document_language)}` : '';
     const formatters = { compactCurrency: (n: number) => fmt.formatCompactCurrency(n).replace(/^[^\d-]+/, ''), number: (n: number) => fmt.formatNumber(n) };
 
     const confirmResolve = async (note: string) => {
@@ -136,6 +136,7 @@ export const InsightOverviewV2: React.FC = () => {
                                 if (next) setPeriod(next);
                             }}
                             compare={{
+                                locale: businessSettings?.document_language,
                                 mode: compare,
                                 options: [
                                     { value: 'previous_period', label: 'Previous period' },
