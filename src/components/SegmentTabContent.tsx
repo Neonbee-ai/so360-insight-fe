@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
-import { toast, Button, Card, Grid, Stack, EmptyState, Skeleton } from '@so360/design-system';
+import { Button, Card, Grid, Stack, EmptyState, Skeleton } from '@so360/design-system';
 import { getInsightIcon } from '../constants/iconMap';
 import { KPICard } from './KPICard';
 import { AlertCard } from './AlertCard';

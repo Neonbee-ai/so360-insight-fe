@@ -3,7 +3,7 @@ import { TrendingUp, TrendingDown, Minus, AlertCircle } from 'lucide-react';
 import { getInsightIcon } from '../constants/iconMap';
 import { AlertCard } from './AlertCard';
 import { NeuraSummaryCard } from './NeuraSummaryCard';
-import { toast, Card, Grid, Stack, EmptyState, KpiCard } from '@so360/design-system';
+import { Card, Grid, Stack, EmptyState, KpiCard } from '@so360/design-system';
 import { insightApi } from '../services/insightApi';
 import { useResolveAlert } from './overview/useResolveAlert';
 import { manufacturingApi, buildManufacturingHeaders } from '../services/manufacturingApi';

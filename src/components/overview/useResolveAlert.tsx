@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ResolveNoteDialog, toast } from '@so360/design-system';
 import { insightApi } from '../../services/insightApi';
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
-import { toast, Card, DashboardPageTemplate, EmptyState, Grid, KpiCard, Stack } from '@so360/design-system';
+import { Card, DashboardPageTemplate, EmptyState, Grid, KpiCard, Stack } from '@so360/design-system';
 import { insightApi } from '../services/insightApi';
 import { KPICard } from '../components/KPICard';
 import { AlertCard } from '../components/AlertCard';
