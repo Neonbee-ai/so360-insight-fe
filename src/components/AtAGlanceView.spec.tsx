@@ -135,7 +135,9 @@ describe('AtAGlanceView', () => {
       mockApi.getAlerts.mockReturnValue(new Promise(() => {}));
       mockApi.getSegmentDetail.mockReturnValue(new Promise(() => {}));
       render(<AtAGlanceView segments={mockSegments} onSegmentClick={vi.fn()} />);
-      await waitFor(() => expect(screen.getByText('Total Revenue')).toBeInTheDocument());
+      // Board card: segment name is the label and the primary KPI value is the headline.
+      await waitFor(() => expect(screen.getByText('Revenue')).toBeInTheDocument());
+      expect(screen.getByText('50000.0')).toBeInTheDocument();
     });
   });
 

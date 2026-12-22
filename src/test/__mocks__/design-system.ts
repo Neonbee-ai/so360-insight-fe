@@ -117,7 +117,8 @@ export const ToastProvider = ({ children }: any) => React.createElement(React.Fr
 // ===== Comb layout stubs (slots render inline so specs can assert on content) =====
 const passthrough = (tag = 'div') => ({ children, ...props }: any) => React.createElement(tag, { 'data-testid': props['data-testid'] }, children);
 export const Grid: any = passthrough();
-export const GridItem: any = passthrough();
+export const GridItem: any = ({ children, span, ...props }: any) =>
+  React.createElement('div', { 'data-testid': props['data-testid'], ...(span ? { className: `col-span-${span}` } : {}) }, children);
 Grid.Item = GridItem;
 export const Stack: any = passthrough();
 export const Cluster: any = passthrough();
@@ -132,6 +133,7 @@ export const KpiCard = ({ label, value, hint, onClick, format, prefix, suffix, d
     delta !== undefined || deltaAbs !== undefined
       ? React.createElement('div', { 'data-testid': 'kpi-delta' },
           delta !== undefined ? React.createElement('span', { 'data-testid': 'kpi-delta-pct' }, `${delta > 0 ? '+' : ''}${delta}%`) : null,
+          delta !== undefined && delta !== 0 ? React.createElement('span', { className: 'sr-only' }, delta > 0 ? 'increase' : 'decrease') : null,
           deltaAbs !== undefined ? React.createElement('span', { 'data-testid': 'kpi-delta-abs' }, `${deltaAbs > 0 ? '+' : ''}${formatDeltaAbs ? formatDeltaAbs(deltaAbs) : deltaAbs}`) : null,
           deltaLabel ? React.createElement('span', null, deltaLabel) : null)
       : null,

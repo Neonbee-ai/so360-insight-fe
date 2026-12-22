@@ -88,9 +88,9 @@ describe('primaryAction / moduleLabel', () => {
 });
 
 describe('visibleReports', () => {
-    it('Given only accounting enabled and reports.view granted / When reports are listed / Then only accounting reports with permission remain', () => {
+    it('Given only accounting enabled and reports.view granted / When reports are listed / Then only accounting reports whose permission is held remain (vat needs compliance.read)', () => {
         const got = visibleReports((m) => m === 'accounting', (p) => p === 'reports.view');
-        expect(got.map((r) => r.id)).toEqual(['pnl', 'balance', 'vat']);
+        expect(got.map((r) => r.id)).toEqual(['pnl', 'balance']);
     });
     it('Given nothing allowed / When listed / Then empty', () => {
         expect(visibleReports(() => false, () => true)).toEqual([]);

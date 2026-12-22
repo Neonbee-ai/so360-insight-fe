@@ -63,7 +63,7 @@ describe('InsightOverviewV2 (BDD)', () => {
             renderPage();
             const profitCard = await screen.findByTestId('overview-card-profit');
             expect(within(profitCard).getByText('Net profit')).toBeInTheDocument();
-            expect(within(profitCard).getByText(/AED/)).toBeInTheDocument();
+            expect(within(profitCard).getByTestId('kpi-prefix')).toHaveTextContent('AED');
             expect(screen.getByTestId('overview-card-cash')).toBeInTheDocument();
             expect(screen.queryByTestId('overview-card-sales')).not.toBeInTheDocument();
             expect(screen.queryByTestId('overview-card-delivery')).not.toBeInTheDocument();
