@@ -19,6 +19,13 @@ export const PERIOD_LABEL: Record<OverviewPeriod, string> = {
     year: 'Year to date',
 };
 
+/** Board subtitle under each card title; period-based cards follow the selected period. */
+export const cardSubtitle = (key: string, period: string): string =>
+    key === 'cash' ? 'Bank balance and the next 30 days'
+    : key === 'pipeline' ? 'Open deals, weighted by stage'
+    : key === 'sales' ? `By revenue, ${period.charAt(0).toLowerCase()}${period.slice(1)}`
+    : period;
+
 /** For these metrics a rise is bad news (costs, money owed), so the delta tone is flipped. */
 const RISE_IS_BAD = new Set(['expenses', 'overdue_receivables', 'open_payables', 'backorder_ratio']);
 
@@ -161,11 +168,18 @@ export function raisedText(
     return opts.formatDate(iso);
 }
 
-/** "Generated 06:00 · refreshes every 6 hours" from the summary's own timestamps. */
-export function summaryFooter(sum: Pick<StructuredAiSummary, 'generated_at' | 'next_refresh_at'>, time: (iso: string) => string): string | undefined {
+/**
+ * "Generated 06:00 from data to 19 Dec · refreshes every 6 hours" from the summary's own timestamps. The brief reads live
+ * data when it is written, so "data to" is the generation day; it is left out when no `day` formatter is given.
+ */
+export function summaryFooter(
+    sum: Pick<StructuredAiSummary, 'generated_at' | 'next_refresh_at'>,
+    time: (iso: string) => string,
+    day?: (iso: string) => string,
+): string | undefined {
     if (!sum.generated_at) return undefined;
     const hours = sum.next_refresh_at ? Math.round((new Date(sum.next_refresh_at).getTime() - new Date(sum.generated_at).getTime()) / 3_600_000) : 0;
-    return `Generated ${time(sum.generated_at)}${hours > 0 ? ` · refreshes every ${hours} hours` : ''}`;
+    return `Generated ${time(sum.generated_at)}${day ? ` from data to ${day(sum.generated_at)}` : ''}${hours > 0 ? ` · refreshes every ${hours} hours` : ''}`;
 }
 
 export function segmentLabel(code: string | null | undefined): string {

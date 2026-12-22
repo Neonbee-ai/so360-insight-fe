@@ -199,9 +199,9 @@ describe('InsightOverviewV2 (BDD)', () => {
             expect(await screen.findByText(/Naiz Trading LLC · as of 17:10/)).toBeInTheDocument();
         });
 
-        it('When the summary is generated / Then the footer reads "Generated 06:00 · refreshes every 6 hours"', async () => {
+        it('When the summary is generated / Then the footer reads "Generated 06:00 from data to <day> · refreshes every 6 hours"', async () => {
             renderPage();
-            expect(await screen.findByText(/Generated 06:00 · refreshes every 6 hours/)).toBeInTheDocument();
+            expect(await screen.findByText(/Generated 06:00 from data to 2026-12-19T06:00:00Z · refreshes every 6 hours/)).toBeInTheDocument();
         });
 
         it('When the Cash card renders / Then it has no drill link (no cash-forecast route exists) and the Profit card links to Profit and loss', async () => {

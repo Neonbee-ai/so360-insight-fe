@@ -11,7 +11,7 @@ export interface ReportsCardProps {
 export const ReportsCard: React.FC<ReportsCardProps> = ({ reports, onNavigate }) => {
     if (reports.length === 0) return null;
     return (
-        <Card title="Reports" name="overview-reports" data-testid="overview-reports">
+        <Card title="Reports" headerDivider={false} name="overview-reports" data-testid="overview-reports">
             <SummaryRows
                 rows={reports.map((r) => ({
                     key: r.id,

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     buildBriefSegments, compareFromApi, compareToApi, deltaText, deltaTone, formatMetric, moduleLabel,
-    metricDelta, periodFromRange, primaryAction, raisedText, summaryFooter, visibleReports, SIGNAL_MODULES,
+    cardSubtitle, metricDelta, periodFromRange, primaryAction, raisedText, summaryFooter, visibleReports, SIGNAL_MODULES,
 } from './overviewV2';
 
 describe('deltaTone / deltaText', () => {
@@ -138,6 +138,15 @@ describe('labels, modules and footer (audit C8, C34, C26)', () => {
     it('Given generated and next-refresh times / When worded / Then it reads "Generated 06:00 · refreshes every 6 hours"', () => {
         expect(summaryFooter({ generated_at: '2026-12-19T06:00:00Z', next_refresh_at: '2026-12-19T12:00:00Z' }, () => '06:00')).toBe('Generated 06:00 · refreshes every 6 hours');
         expect(summaryFooter({}, () => 'x')).toBeUndefined();
+    });
+    it('Given a day formatter / When worded / Then it reads "Generated 06:00 from data to 19 Dec · refreshes every 6 hours" (audit C26)', () => {
+        expect(summaryFooter({ generated_at: '2026-12-19T06:00:00Z', next_refresh_at: '2026-12-19T12:00:00Z' }, () => '06:00', () => '19 Dec')).toBe('Generated 06:00 from data to 19 Dec · refreshes every 6 hours');
+    });
+    it('Given the sales card / When its subtitle is built / Then it reads "By revenue, month to date"; other cards keep their board wording (audit C22)', () => {
+        expect(cardSubtitle('sales', 'Month to date')).toBe('By revenue, month to date');
+        expect(cardSubtitle('cash', 'Month to date')).toBe('Bank balance and the next 30 days');
+        expect(cardSubtitle('pipeline', 'Year to date')).toBe('Open deals, weighted by stage');
+        expect(cardSubtitle('profit', 'Quarter to date')).toBe('Quarter to date');
     });
     it('Given unverified report routes / When listed / Then they are hidden', () => {
         const got = visibleReports(() => true, () => true);

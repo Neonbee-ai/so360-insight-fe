@@ -76,13 +76,15 @@ describe('QuestionCard (board pass, audit C17-C24, C39)', () => {
     it('Given a sales card with a top product / When rendered / Then the product name is the text headline with its revenue and the top customer is a row', () => {
         render1(base({
             code: 'sales',
-            metrics: [m('won_value', 900), m('top_product', 118600, { label: 'Top product', display_value: 'Aluminium profile 6063' }), m('top_customer', 29400, { label: 'Top customer', display_value: 'Al Noor Trading' })],
+            metrics: [m('won_value', 900), m('won_deals', 4, { unit: 'count' }), m('avg_deal', 225), m('top_product', 118600, { label: 'Top product', display_value: 'Aluminium profile 6063' }), m('top_customer', 29400, { label: 'Top customer', display_value: 'Al Noor Trading' })],
             breakdown: [{ key: 'p1', label: 'Aluminium profile 6063', count: 4, value: 118600, share: 0.6 }],
         }));
         expect(within(screen.getByTestId('overview-headline-sales')).getByText('Aluminium profile 6063')).toBeInTheDocument();
         expect(screen.getByTestId('overview-headline-revenue')).toHaveTextContent('118600 revenue');
         expect(within(screen.getByTestId('overview-row-top_customer')).getByText(/Al Noor Trading/)).toBeInTheDocument();
-        expect(screen.getByTestId('overview-row-won_value')).toBeInTheDocument();
+        expect(screen.queryByTestId('overview-row-won_value')).toBeNull();
+        expect(screen.queryByTestId('overview-row-won_deals')).toBeNull();
+        expect(screen.queryByTestId('overview-row-avg_deal')).toBeNull();
         const stage = screen.getByTestId('overview-stage-p1');
         expect(within(stage).getByText('Aluminium profile 6063')).toBeInTheDocument();
         expect(within(stage).queryByText(/deals/)).toBeNull();
@@ -91,5 +93,27 @@ describe('QuestionCard (board pass, audit C17-C24, C39)', () => {
         render1(base({ code: 'delivery', metrics: [m('on_time_rate', 95, { unit: 'percent' }), m('late_orders', 6, { unit: 'count', label: 'Orders late' }), m('below_reorder', 3, { unit: 'count', label: 'Items below reorder level' })] }));
         expect(within(screen.getByTestId('overview-row-late_orders')).getByText('Late')).toBeInTheDocument();
         expect(within(screen.getByTestId('overview-row-below_reorder')).queryByText('Late')).toBeNull();
+    });
+    it('Given sales, pipeline and delivery cards / When their bars render / Then each uses its module tone (audit C24)', () => {
+        const { unmount } = render1(base({ code: 'sales', metrics: [m('revenue', 10), m('gross', 5, { share: 0.5 })] }));
+        expect(screen.getByRole('progressbar', { name: 'gross share' })).toHaveAttribute('data-tone', 'sales');
+        unmount();
+        const p = render1(base({ code: 'pipeline', metrics: [m('weighted_value', 2000)], breakdown: [{ key: 's1', label: 'Qualified', count: 1, value: 10, share: 0.4 }] }));
+        expect(screen.getByRole('progressbar', { name: 'Qualified share' })).toHaveAttribute('data-tone', 'crm');
+        p.unmount();
+        render1(base({ code: 'delivery', metrics: [m('on_time', 90, { unit: 'percent' }), m('late_orders', 2, { share: 0.2 })] }));
+        expect(screen.getByRole('progressbar', { name: 'late_orders share' })).toHaveAttribute('data-tone', 'projects');
+    });
+    it('Given cash in/out bars / When rendered / Then they keep success and danger tones over the card tone', () => {
+        render1(base({ code: 'cash', metrics: [m('cash_balance', 1000), m('inflow_30d', 400, { share: 1 }), m('outflow_30d', 100, { share: 0.25 })] }));
+        expect(screen.getByRole('progressbar', { name: 'inflow_30d share' })).toHaveAttribute('data-tone', 'success');
+        expect(screen.getByRole('progressbar', { name: 'outflow_30d share' })).toHaveAttribute('data-tone', 'danger');
+    });
+    it('Given overdue receivables above zero / When rendered / Then the row carries the Late chip; at zero it does not (audit C21)', () => {
+        const { unmount } = render1(base({ code: 'cash', metrics: [m('cash_balance', 1000), m('overdue_receivables', 5200)] }));
+        expect(within(screen.getByTestId('overview-row-overdue_receivables')).getByText('Late')).toBeInTheDocument();
+        unmount();
+        render1(base({ code: 'cash', metrics: [m('cash_balance', 1000), m('overdue_receivables', 0)] }));
+        expect(within(screen.getByTestId('overview-row-overdue_receivables')).queryByText('Late')).toBeNull();
     });
 });

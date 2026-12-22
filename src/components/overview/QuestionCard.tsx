@@ -23,7 +23,13 @@ const INVERT = new Set(['expenses', 'overdue_receivables', 'open_payables', 'bac
 /** Money balances move in an absolute amount, percent metrics in points; everything else in percent. */
 const ABSOLUTE = new Set(['cash_balance']);
 /** Bar colour per row; every other row keeps the brand tone. */
+/** Rows that carry the red "Late" chip while their value is above zero. */
+const LATE_CHIP = new Set(['late_orders', 'overdue_receivables']);
+/** Sales rows the board does not show under the top-product headline (revenue is already its caption). */
+const SALES_HIDDEN = new Set(['won_value', 'won_deals', 'avg_deal']);
 const BAR_TONE: Record<string, 'success' | 'danger'> = { inflow_30d: 'success', outflow_30d: 'danger' };
+/** Module tone of the other bars (board: finance green, sales #1A85E0, pipeline #D6409F, projects #9547D6). */
+const CARD_TONE: Record<string, 'finance' | 'sales' | 'crm' | 'projects'> = { profit: 'finance', sales: 'sales', pipeline: 'crm', delivery: 'projects' };
 
 /** One overview question card: board header, headline block (label over value, delta), then the supporting rows. */
 export const QuestionCard: React.FC<QuestionCardProps> = ({ card, subtitle, compareLabel, currency, formatters, formatDate, link, onNavigate }) => {
@@ -31,7 +37,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({ card, subtitle, comp
     const textHeadline = card.code === 'sales' ? card.metrics.find((x) => x.key === 'top_product' && x.display_value) : undefined;
     const headline = textHeadline ?? card.metrics[0];
     if (!headline) return null;
-    const rest = card.metrics.filter((x) => x !== headline);
+    const rest = card.metrics.filter((x) => x !== headline && !(textHeadline && SALES_HIDDEN.has(x.key)));
     const pointsOrAbs = headline.unit === 'percent' || ABSOLUTE.has(headline.key);
     const abs = headline.delta_abs ?? null;
     const delta = !pointsOrAbs && headline.change_pct !== null ? Math.round(headline.change_pct * 10) / 10 : undefined;
@@ -41,12 +47,13 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({ card, subtitle, comp
     return (
         <Card
             title={card.title}
+            description={subtitle}
+            headerDivider={false}
             name={`overview-${card.code}`}
             footer={link ? <Link href={link.to} onNavigate={onNavigate}>{`${link.label} →`}</Link> : undefined}
             data-testid={`overview-card-${card.code}`}
         >
-            <Stack gap="inside">
-                <Text tone="muted" size="sm" as="p">{subtitle}</Text>
+            <Stack gap="default">
                 <KpiCard
                     name={`${card.code} headline`}
                     label={headline.label}
@@ -77,7 +84,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({ card, subtitle, comp
                                     value: (
                                         <>
                                             {m.display_value ? `${m.display_value} · ${formatMetric(m, formatters)}` : formatMetric(m, formatters)}{' '}
-                                            {m.key === 'late_orders' && m.value > 0 && <Badge tone="danger" size="sm">Late</Badge>}{' '}
+                                            {LATE_CHIP.has(m.key) && m.value > 0 && <Badge tone="danger" size="sm">Late</Badge>}{' '}
                                             {d && <Badge tone={d.tone} size="sm" aria-label={`${d.aria}${compareLabel ? ` ${compareLabel}` : ''}`}><span aria-hidden="true">{d.text}</span></Badge>}
                                         </>
                                     ),
@@ -87,7 +94,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({ card, subtitle, comp
                                 <Text tone="muted" size="sm" as="p" data-testid="overview-target">{`${formatters.number(Math.round(m.target.progress_pct))}% of ${formatters.compactCurrency(m.target.value)} target`}</Text>
                             )}
                             {typeof m.share === 'number' && Number.isFinite(m.share) && (
-                                <Progress size="thin" tone={BAR_TONE[m.key]} value={Math.round(Math.min(Math.max(m.share, 0), 1) * 100)} label={`${m.label} share`} />
+                                <Progress size="thin" tone={BAR_TONE[m.key] ?? CARD_TONE[card.code]} value={Math.round(Math.min(Math.max(m.share, 0), 1) * 100)} label={`${m.label} share`} />
                             )}
                         </Stack>
                     );
@@ -95,7 +102,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({ card, subtitle, comp
                 {(card.breakdown ?? []).map((s) => (
                     <Stack key={s.key} gap="tight" data-testid={`overview-stage-${s.key}`}>
                         <SummaryRows rows={[{ key: s.key, label: card.code === 'pipeline' ? `${s.label} · ${formatters.number(s.count)} deals` : s.label, value: formatters.compactCurrency(s.value), tone: 'muted' }]} />
-                        <Progress size="thin" value={Math.round(Math.min(Math.max(s.share, 0), 1) * 100)} label={`${s.label} share`} />
+                        <Progress size="thin" tone={CARD_TONE[card.code]} value={Math.round(Math.min(Math.max(s.share, 0), 1) * 100)} label={`${s.label} share`} />
                     </Stack>
                 ))}
             </Stack>

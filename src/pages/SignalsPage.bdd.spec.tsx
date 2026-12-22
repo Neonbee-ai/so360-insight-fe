@@ -66,6 +66,16 @@ describe('SignalsPage (BDD)', () => {
         });
     });
 
+    describe('Given the signal title cell', () => {
+        it('When a row renders / Then the title wraps at medium weight (board 550) instead of truncating', async () => {
+            renderPage();
+            const title = await screen.findByText('Invoice INV-2311 is 74 days overdue');
+            const cell = title.closest('[data-slot="two-line-cell"]') as HTMLElement;
+            expect(cell).toHaveAttribute('data-wrap', 'true');
+            expect(cell).toHaveAttribute('data-emphasis', 'medium');
+        });
+    });
+
     describe('Given filters', () => {
         it('When Critical is chosen / Then the list is requested with severity=critical', async () => {
             renderPage();

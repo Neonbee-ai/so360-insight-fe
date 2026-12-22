@@ -90,6 +90,8 @@ export const SignalsPage: React.FC = () => {
             header: 'Signal',
             render: (a) => (
                 <TwoLineCell
+                    wrap
+                    emphasis="medium"
                     primary={a.title}
                     secondary={a.resolved_at
                         ? `Resolved by ${a.resolved_by_person?.name ?? 'Someone'}${a.resolution_note ? `: ${a.resolution_note}` : ''}`

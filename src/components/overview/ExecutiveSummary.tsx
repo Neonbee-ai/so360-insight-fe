@@ -15,6 +15,8 @@ export interface ExecutiveSummaryProps {
     canViewSignals: boolean;
     /** Time of day ("06:00") in the org timezone. */
     formatTime: (iso: string) => string;
+    /** Short date in the org format and timezone ("19 Dec"), for the footer's "from data to". */
+    formatDay: (iso: string) => string;
     /** Raised time of an alert: time today, short date otherwise. */
     formatRaised: (iso: string) => string;
     onNavigate: (to: string) => void;
@@ -24,7 +26,7 @@ export interface ExecutiveSummaryProps {
 }
 
 /** Row 1 of the overview: segment tabs (visible segments only), position + up to 2 issues, and the segment's top action alerts. */
-export const ExecutiveSummary: React.FC<ExecutiveSummaryProps> = ({ segments, canRefresh, canResolve, canViewSummary, canViewSignals, formatTime, formatRaised, onNavigate, onResolve, reloadKey }) => {
+export const ExecutiveSummary: React.FC<ExecutiveSummaryProps> = ({ segments, canRefresh, canResolve, canViewSummary, canViewSignals, formatTime, formatDay, formatRaised, onNavigate, onResolve, reloadKey }) => {
     const [summaries, setSummaries] = useState<Record<string, StructuredAiSummary | undefined>>({});
     const [active, setActive] = useState<string | undefined>(undefined);
     const [refreshing, setRefreshing] = useState(false);
@@ -82,7 +84,7 @@ export const ExecutiveSummary: React.FC<ExecutiveSummaryProps> = ({ segments, ca
     }
     if (briefSegments.length === 0) return null;
     const sum = current ? summaries[current] : undefined;
-    const generatedAt = sum ? summaryFooter(sum, formatTime) : undefined;
+    const generatedAt = sum ? summaryFooter(sum, formatTime, formatDay) : undefined;
     const state = current ? status[current] : undefined;
     const stateText = sum?.generating
         ? 'Neura is writing this summary…'

@@ -4,12 +4,12 @@ import {
     DashboardPageTemplate, DateRangePicker, EmptyState, Grid, SegmentedControl, toast, formatCompareRange,
     type DateRange, type DateRangePreset,
 } from '@so360/design-system';
-import { useFormatters } from '@so360/formatters';
+import { formatCompactNumber, useFormatters } from '@so360/formatters';
 import { useFeatureFlags, useModules, useShell, useShellBridge } from '@so360/shell-context';
 import { insightApi } from '../services/insightApi';
 import type { OverviewCardsResponse, OverviewPeriod, SegmentSummary } from '../types/insight';
 import {
-    PERIOD_LABEL, compareFromApi, compareToApi, periodFromRange, raisedText, visibleReports,
+    PERIOD_LABEL, cardSubtitle, compareFromApi, compareToApi, periodFromRange, raisedText, visibleReports,
 } from '../utils/overviewV2';
 import { ExecutiveSummary } from '../components/overview/ExecutiveSummary';
 import { QuestionCard } from '../components/overview/QuestionCard';
@@ -32,10 +32,6 @@ export const CARD_LINKS: Record<string, { label: string; to: string }> = {
     sales: { label: 'Sales report', to: '/crm/reports/sales' },
     delivery: { label: 'Fulfilment report', to: '/fulfillment/analytics' },
 };
-
-/** Board subtitle under each card title; period-based cards follow the selected period. */
-const cardSubtitle = (key: string, period: string): string =>
-    key === 'cash' ? 'Bank balance and the next 30 days' : key === 'pipeline' ? 'Open deals, weighted by stage' : period;
 
 const CARD_ORDER = ['profit', 'cash', 'sales', 'pipeline', 'delivery'] as const;
 
@@ -90,7 +86,7 @@ export const InsightOverviewV2: React.FC = () => {
 
     const range: DateRange = data ? { start: data.period.range.from, end: data.period.range.to } : { start: '', end: '' };
     const compareText = data?.compare.range ? `vs ${formatCompareRange({ start: data.compare.range.from, end: data.compare.range.to }, businessSettings?.document_language)}` : '';
-    const formatters = { compactCurrency: (n: number) => fmt.formatCompactCurrency(n).replace(/^[^\d-]+/, ''), number: (n: number) => fmt.formatNumber(n) };
+    const formatters = { compactCurrency: (n: number) => formatCompactNumber(n, businessSettings?.document_language), number: (n: number) => fmt.formatNumber(n) };
 
     const timeOf = (iso: string) => raisedText(iso, { timezone: businessSettings?.timezone, locale: businessSettings?.document_language, formatDate: fmt.formatDate, now: new Date(iso) });
     const raised = (iso: string) => raisedText(iso, { timezone: businessSettings?.timezone, locale: businessSettings?.document_language, formatDate: fmt.formatDate });
@@ -160,6 +156,7 @@ export const InsightOverviewV2: React.FC = () => {
                                     canViewSummary={canViewSummary}
                                     canViewSignals={canViewSignals}
                                     formatTime={timeOf}
+                                    formatDay={fmt.formatDate}
                                     formatRaised={raised}
                                     onNavigate={navigate}
                                     onResolve={(a) => requestResolve(a.id, a.title)}
