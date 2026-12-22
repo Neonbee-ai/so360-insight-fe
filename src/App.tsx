@@ -144,9 +144,11 @@ export const AlertsRedirect: React.FC = () => {
 
 export const OverviewRoute: React.FC = () => {
     const shell = useShellBridge();
-    const { isFeatureEnabled } = useFeatureFlags();
+    const { effectiveFlags } = useFeatureFlags();
     if (shell && shell.effectiveFlagsLoaded === false) return <RouteFallback />;
-    return isFeatureEnabled(OVERVIEW_V2_FLAG) ? <InsightOverviewV2 /> : <InsightDashboard />;
+    // Fails closed: isFeatureEnabled answers true for a flag nobody registered, which would swap the legacy dashboard
+    // out for every org. v2 shows only when the flag is present in the effective flags AND enabled.
+    return effectiveFlags?.[OVERVIEW_V2_FLAG]?.enabled === true ? <InsightOverviewV2 /> : <InsightDashboard />;
 };
 
 function App() {
@@ -156,7 +158,7 @@ function App() {
         <MfeShellInitializer>
             <Suspense fallback={<RouteFallback />}>
                 <Routes>
-                    <Route path="/" element={<OverviewRoute />} />
+                    <Route path="/" element={<PermissionGuard permission="analytics.view"><OverviewRoute /></PermissionGuard>} />
 
                     {/* Signals (/insight/signals) is the alerts page; the old /alerts path redirects here. Both before :segmentCode. */}
                     <Route path="alerts" element={<AlertsRedirect />} />

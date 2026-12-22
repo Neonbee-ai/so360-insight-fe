@@ -2,22 +2,19 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle } from 'lucide-react';
 import {
-    Badge, Button, Cluster, DataTable, EmptyState, ListPageTemplate, Pagination, SegmentedControl, TwoLineCell, toast,
+    Badge, Button, Cluster, DataTable, EmptyState, ListPageTemplate, Pagination, SegmentedControl, Text, TwoLineCell,
     type DataTableColumn, type FilterValues,
 } from '@so360/design-system';
 import { useFormatters } from '@so360/formatters';
 import { useFeatureFlags, useModules, useShell, useShellBridge } from '@so360/shell-context';
 import { insightApi } from '../services/insightApi';
-import type { Alert } from '../types/insight';
-import { BRIEF_SEGMENTS, SEVERITY_LABEL, SEVERITY_TONE, moduleLabel, primaryAction, segmentLabel } from '../utils/overviewV2';
-import { ResolveSignalModal } from '../components/overview/ResolveSignalModal';
+import type { Alert, SegmentSummary } from '../types/insight';
+import { BRIEF_SEGMENTS, SEVERITY_LABEL, SEVERITY_TONE, SIGNAL_MODULES, moduleLabel, primaryAction, raisedText, segmentLabel } from '../utils/overviewV2';
+import { useResolveAlert } from '../components/overview/useResolveAlert';
 
 const PAGE_SIZE = 25;
 type SeverityTab = 'all' | 'critical' | 'warning' | 'info';
 type StatusFilter = 'unresolved' | 'resolved' | 'all';
-
-/** Modules that raise signals (module_code -> shell module id). */
-const SIGNAL_MODULES = ['accounting', 'crm', 'projects', 'inventory', 'procurement', 'fulfillment', 'timesheet', 'people', 'flow', 'dailystore'];
 
 /** /insight/signals: every alert the caller may open, with severity tabs, status/segment/module filters and a required-note Resolve. */
 export const SignalsPage: React.FC = () => {
@@ -36,17 +33,16 @@ export const SignalsPage: React.FC = () => {
     const canResolve = Boolean(flagsLoaded && (isFeatureEnabled('action:insight:signals:resolve') ?? true));
 
     const [severity, setSeverity] = useState<SeverityTab>('all');
-    const [filters, setFilters] = useState<FilterValues>({ status: 'unresolved' });
+    const [status, setStatus] = useState<StatusFilter>('unresolved');
+    const [filters, setFilters] = useState<FilterValues>({});
+    const [segmentList, setSegmentList] = useState<SegmentSummary[]>([]);
     const [page, setPage] = useState(1);
     const [rows, setRows] = useState<Alert[]>([]);
     const [total, setTotal] = useState(0);
     const [counts, setCounts] = useState({ critical: 0, warning: 0, info: 0 });
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [resolving, setResolving] = useState<Alert | null>(null);
-    const [resolveBusy, setResolveBusy] = useState(false);
 
-    const status = (filters.status as StatusFilter) || 'unresolved';
     const segment = (filters.segment as string) || '';
     const moduleCode = (filters.module as string) || '';
 
@@ -75,26 +71,19 @@ export const SignalsPage: React.FC = () => {
 
     useEffect(() => { void load(); }, [load]);
 
-    const confirmResolve = async (note: string) => {
-        if (!resolving) return;
-        setResolveBusy(true);
-        try {
-            await insightApi.resolveAlert(resolving.id, note);
-            toast.success('Signal resolved');
-            setResolving(null);
-            await load();
-        } catch {
-            /* the API client already toasted the failure */
-        } finally {
-            setResolveBusy(false);
-        }
-    };
+    // Only the segments the org can see (a segment whose modules are all off is not offered).
+    useEffect(() => {
+        if (!canView) return;
+        insightApi.getSegments().then(setSegmentList).catch(() => setSegmentList([]));
+    }, [canView]);
+
+    const { requestResolve, dialog } = useResolveAlert(() => load());
 
     const columns: DataTableColumn<Alert>[] = useMemo(() => [
         {
             key: 'severity',
             header: 'Severity',
-            render: (a) => <Badge tone={SEVERITY_TONE[a.severity] ?? 'neutral'} size="sm">{SEVERITY_LABEL[a.severity] ?? a.severity}</Badge>,
+            render: (a) => <Badge variant="muted" tone={SEVERITY_TONE[a.severity] ?? 'neutral'} size="sm">{SEVERITY_LABEL[a.severity] ?? a.severity}</Badge>,
         },
         {
             key: 'signal',
@@ -110,7 +99,7 @@ export const SignalsPage: React.FC = () => {
         },
         { key: 'module', header: 'Module', hideBelow: 'medium', render: (a) => moduleLabel(a.module_code) },
         { key: 'segment', header: 'Segment', hideBelow: 'medium', render: (a) => segmentLabel(a.segment) },
-        { key: 'raised', header: 'Raised', hideBelow: 'medium', render: (a) => fmt.formatDateTime(a.created_at) },
+        { key: 'raised', header: 'Raised', hideBelow: 'medium', render: (a) => <Text tone="muted" size="sm" numeric>{raisedText(a.created_at, { timezone: businessSettings?.timezone, locale: businessSettings?.document_language, formatDate: fmt.formatDate })}</Text> },
         {
             key: 'action',
             header: 'Action',
@@ -120,13 +109,14 @@ export const SignalsPage: React.FC = () => {
                 const open = a.resolved_at ? null : (a.recommended_actions ?? []).find((x) => x.type === 'navigate' && x.path && x.path !== main?.path);
                 return (
                     <Cluster gap="tight" justify="end">
-                        {main && <Button size="sm" variant="primary" onClick={() => navigate(main.path)}>{main.label}</Button>}
-                        {open && <Button size="sm" variant="secondary" onClick={() => navigate(open.path)}>{open.label}</Button>}
+                        {main && <Button size="sm" variant="primary" aria-label={`${main.label}: ${a.title}`} onClick={() => navigate(main.path)}>{main.label}</Button>}
+                        {open && <Button size="sm" variant="secondary" aria-label={`${open.label}: ${a.title}`} onClick={() => navigate(open.path)}>{open.label}</Button>}
+                        {!a.resolved_at && canResolve && <Button size="sm" variant="secondary" aria-label={`Resolve: ${a.title}`} onClick={() => requestResolve(a.id, a.title)}>Resolve</Button>}
                     </Cluster>
                 );
             },
         },
-    ], [fmt, navigate]);
+    ], [fmt, navigate, businessSettings, canResolve, requestResolve]);
 
     if (flagsLoaded && !canView) {
         return (
@@ -134,7 +124,7 @@ export const SignalsPage: React.FC = () => {
                 <EmptyState
                     icon={AlertCircle}
                     title="Signals"
-                    description="Signals, the alerts raised by rules across your modules, are available on Growth plans and above. Upgrade to Growth to unlock Signals."
+                    description="Signals, the alerts raised by rules across your modules, are available on a higher plan. Ask an admin to upgrade to unlock Signals."
                 />
             </ListPageTemplate>
         );
@@ -146,13 +136,15 @@ export const SignalsPage: React.FC = () => {
     return (
         <>
         <ListPageTemplate
-            trail={[{ label: 'Executive summary', to: '/insight' }]}
+            trail={[]}
+            headerSecondaryActions={[<Button key="back" size="sm" variant="secondary" onClick={() => navigate('/insight')}>← Executive summary</Button>]}
             title="Signals"
             description="Alerts raised by rules across your modules. Each one has a recommended action; resolve it with a note when it is handled."
             loading={loading}
             loadingColumns={6}
             search={false}
             views={
+                <>
                 <SegmentedControl
                     name="signal-severity"
                     aria-label="Severity"
@@ -165,18 +157,31 @@ export const SignalsPage: React.FC = () => {
                         { value: 'info', label: 'Info', count: counts.info },
                     ]}
                 />
+                <SegmentedControl
+                    name="signal-status"
+                    aria-label="Status"
+                    value={status}
+                    onChange={(v) => { setStatus(v as StatusFilter); setPage(1); }}
+                    options={[
+                        { value: 'unresolved', label: 'Unresolved' },
+                        { value: 'resolved', label: 'Resolved' },
+                        { value: 'all', label: 'All' },
+                    ]}
+                />
+                </>
             }
             filterConfig={{
                 quickFilters: true,
                 values: filters,
                 onChange: (v) => { setFilters(v); setPage(1); },
-                onClear: () => { setFilters({ status: 'unresolved' }); setPage(1); },
+                onClear: () => { setFilters({}); setStatus('unresolved'); setPage(1); },
                 fields: [
                     {
-                        key: 'status', label: 'Status', type: 'select', quick: true,
-                        options: [{ value: 'unresolved', label: 'Unresolved' }, { value: 'resolved', label: 'Resolved' }, { value: 'all', label: 'All' }],
+                        key: 'segment', label: 'Segment', type: 'select', quick: true,
+                        options: BRIEF_SEGMENTS
+                            .filter((b) => segmentList.length === 0 || segmentList.some((s) => s.segment_code === b.id && s.visible !== false))
+                            .map((b) => ({ value: b.id, label: b.label })),
                     },
-                    { key: 'segment', label: 'Segment', type: 'select', quick: true, options: BRIEF_SEGMENTS.map((s) => ({ value: s.id, label: s.label })) },
                     {
                         key: 'module', label: 'Module', type: 'select', quick: true,
                         options: SIGNAL_MODULES.filter((m) => isModuleEnabled(m)).map((m) => ({ value: `module:${m}`, label: moduleLabel(m) })),
@@ -203,17 +208,10 @@ export const SignalsPage: React.FC = () => {
                     columns={columns}
                     rows={rows}
                     rowKey={(a) => a.id}
-                    rowActions={(a) => (a.resolved_at || !canResolve ? [] : [{ label: 'Resolve', onSelect: () => setResolving(a) }])}
                 />
             )}
         </ListPageTemplate>
-        <ResolveSignalModal
-            open={resolving !== null}
-            signalTitle={resolving?.title}
-            busy={resolveBusy}
-            onClose={() => setResolving(null)}
-            onConfirm={confirmResolve}
-        />
+        {dialog}
         </>
     );
 };

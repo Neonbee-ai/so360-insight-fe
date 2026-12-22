@@ -239,14 +239,6 @@ describe('insightApi', () => {
     });
   });
 
-  describe('Given getCorrelations', () => {
-    it('When called / Then returns correlation pairs', async () => {
-      mockGet.mockResolvedValue({ data: [{ kpi_code_a: 'a', kpi_code_b: 'b', correlation: 0.8, direction: 'same' }] });
-      const result = await insightApi.getCorrelations();
-      expect(result[0].direction).toBe('same');
-    });
-  });
-
   describe('Given the bounded response cache', () => {
     beforeEach(async () => {
       // Isolate: clear the module-global cache between cases.

@@ -86,7 +86,7 @@ export const AtAGlanceView: React.FC<AtAGlanceViewProps> = ({ segments, onSegmen
     const shell = useShellBridge();
     const flagsLoaded = shell?.effectiveFlagsLoaded;
     const canShowAiSummary = flagsLoaded && (isFeatureEnabled('action:insight:ai_summary') ?? true);
-    const canRegenerate = flagsLoaded && (isFeatureEnabled('action:insight:ai_summary_regenerate') ?? true);
+    const canRegenerate = flagsLoaded && (isFeatureEnabled('action:insight:ai_summary:regenerate') ?? true);
     const stripPrefix = (code: string) => code.replace('module:', '');
     const [criticalAlerts, setCriticalAlerts] = useState<Alert[]>([]);
 

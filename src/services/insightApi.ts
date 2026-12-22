@@ -11,7 +11,6 @@ import type {
     SegmentDetail,
     TrendData,
     KpiTarget,
-    CorrelationPair,
     OverviewCardsResponse,
     OverviewPeriod,
     OverviewCompare,
@@ -262,15 +261,6 @@ class InsightApiClient {
         invalidateCache('segment:');
         invalidateCache('module:');
         return response.data;
-    }
-
-    // ===== CORRELATIONS =====
-
-    async getCorrelations(): Promise<CorrelationPair[]> {
-        return cachedGet('correlations', async () => {
-            const response = await this.client.get<CorrelationPair[]>('/correlations');
-            return response.data;
-        });
     }
 
     // ===== ON-DEMAND REFRESH =====

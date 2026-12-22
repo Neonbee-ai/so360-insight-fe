@@ -28,6 +28,30 @@ export function deltaTone(metricKey: string, changePct: number | null): DeltaTon
     return rising !== RISE_IS_BAD.has(metricKey) ? 'success' : 'danger';
 }
 
+/** Metrics whose change reads best as an absolute amount instead of a percentage (money balances). */
+const ABSOLUTE_DELTA = new Set(['cash_balance']);
+
+/** Delta wording for one metric: percent metrics move in points, balances in money, everything else in percent. */
+export function metricDelta(
+    m: Pick<OverviewMetric, 'key' | 'unit' | 'change_pct' | 'delta_abs'>,
+    f: { compactCurrency: (n: number) => string; number: (n: number) => string },
+): { text: string; tone: DeltaTone; aria: string } | null {
+    const abs = m.delta_abs ?? null;
+    if (m.unit === 'percent' && abs !== null) {
+        if (abs === 0) return { text: 'flat', tone: 'neutral', aria: 'unchanged' };
+        const text = `${f.number(Math.round(Math.abs(abs) * 10) / 10)} pts`;
+        return { text: `${abs > 0 ? '▲' : '▼'} ${text}`, tone: deltaTone(m.key, abs), aria: `${abs > 0 ? 'up' : 'down'} ${text}` };
+    }
+    if (ABSOLUTE_DELTA.has(m.key) && abs !== null && abs !== 0) {
+        const text = f.compactCurrency(Math.abs(abs));
+        return { text: `${abs > 0 ? '▲' : '▼'} ${text}`, tone: deltaTone(m.key, abs), aria: `${abs > 0 ? 'up' : 'down'} ${text}` };
+    }
+    const text = deltaText(m.change_pct);
+    if (!text || m.change_pct === null) return null;
+    if (m.change_pct === 0) return { text, tone: 'neutral', aria: 'unchanged' };
+    return { text, tone: deltaTone(m.key, m.change_pct), aria: `${m.change_pct > 0 ? 'up' : 'down'} ${Math.abs(m.change_pct).toFixed(1)} percent` };
+}
+
 export function deltaText(changePct: number | null): string | null {
     if (changePct === null) return null;
     if (changePct === 0) return 'flat';
@@ -106,12 +130,42 @@ export type SeverityTone = 'danger' | 'warning' | 'neutral';
 export const SEVERITY_TONE: Record<string, SeverityTone> = { critical: 'danger', warning: 'warning', info: 'neutral' };
 export const SEVERITY_LABEL: Record<string, string> = { critical: 'Critical', warning: 'Warning', info: 'Info' };
 
-/** "module:accounting" -> "Accounting"; "module:crm" -> "CRM". */
+const MODULE_LABEL: Record<string, string> = {
+    accounting: 'Accounting', crm: 'CRM', projects: 'Projects', inventory: 'Inventory', procurement: 'Procurement',
+    fulfillment: 'Fulfilment', timesheet: 'Timesheet', people: 'People', flow: 'Flow', dailystore: 'Daily Store',
+    inbox: 'Inbox', support: 'Support', documents: 'Documents', sign: 'Sign', forms: 'Forms', manufacturing: 'Manufacturing',
+};
+
+/** Modules that raise signals, in Signals filter order (the keys of insight-be MODULE_PRIMARY_SEGMENT). */
+export const SIGNAL_MODULES = Object.keys(MODULE_LABEL);
+
+/** "module:accounting" -> "Accounting"; "module:fulfillment" -> "Fulfilment" (board spelling); unknown ids are capitalised. */
 export function moduleLabel(code: string | null | undefined): string {
     const id = (code ?? '').replace('module:', '');
     if (!id) return '';
-    if (id === 'crm') return 'CRM';
-    return id.charAt(0).toUpperCase() + id.slice(1).replace(/_/g, ' ');
+    return MODULE_LABEL[id] ?? id.charAt(0).toUpperCase() + id.slice(1).replace(/_/g, ' ');
+}
+
+/** "06:00" for a time today, "18 Dec" style (org date format) for older. */
+export function raisedText(
+    iso: string,
+    opts: { now?: Date; timezone?: string; locale?: string; formatDate: (v: string) => string },
+): string {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const tz = opts.timezone || undefined;
+    const day = (x: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(x);
+    if (day(d) === day(opts.now ?? new Date())) {
+        return new Intl.DateTimeFormat(opts.locale || undefined, { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz }).format(d);
+    }
+    return opts.formatDate(iso);
+}
+
+/** "Generated 06:00 · refreshes every 6 hours" from the summary's own timestamps. */
+export function summaryFooter(sum: Pick<StructuredAiSummary, 'generated_at' | 'next_refresh_at'>, time: (iso: string) => string): string | undefined {
+    if (!sum.generated_at) return undefined;
+    const hours = sum.next_refresh_at ? Math.round((new Date(sum.next_refresh_at).getTime() - new Date(sum.generated_at).getTime()) / 3_600_000) : 0;
+    return `Generated ${time(sum.generated_at)}${hours > 0 ? ` · refreshes every ${hours} hours` : ''}`;
 }
 
 export function segmentLabel(code: string | null | undefined): string {
@@ -133,7 +187,7 @@ export interface ReportLink {
 export const REPORT_LINKS: ReportLink[] = [
     { id: 'pnl', label: 'Profit and loss', area: 'Finance', moduleId: 'accounting', permission: 'reports.view', to: '/accounting/statements', verified: true },
     { id: 'balance', label: 'Balance sheet', area: 'Finance', moduleId: 'accounting', permission: 'reports.view', to: '/accounting/statements', verified: true },
-    { id: 'aged', label: 'Aged receivables', area: 'Finance', moduleId: 'accounting', permission: 'invoices.read', to: '/accounting/invoices', verified: false },
+    { id: 'aged', label: 'Aged receivables', area: 'Finance', moduleId: 'accounting', permission: 'invoices.read', to: '/accounting/invoices', verified: false }, // no report route in acc-fe yet
     { id: 'vat', label: 'VAT summary', area: 'Finance', moduleId: 'accounting', permission: 'compliance.read', to: '/accounting/tax-management', verified: true },
     { id: 'sales', label: 'Sales by customer', area: 'Sales', moduleId: 'crm', permission: 'deals.read', to: '/crm/reports/sales', verified: true },
     { id: 'stock', label: 'Stock valuation', area: 'Inventory', moduleId: 'inventory', permission: 'stock.view', to: '/inventory', verified: false },
@@ -142,5 +196,6 @@ export const REPORT_LINKS: ReportLink[] = [
 ];
 
 export function visibleReports(isModuleEnabled: (id: string) => boolean, hasPermission: (code: string) => boolean): ReportLink[] {
-    return REPORT_LINKS.filter((r) => isModuleEnabled(r.moduleId) && hasPermission(r.permission));
+    // Unverified rows point at module landing pages, not reports: hidden until the real route exists.
+    return REPORT_LINKS.filter((r) => r.verified && isModuleEnabled(r.moduleId) && hasPermission(r.permission));
 }

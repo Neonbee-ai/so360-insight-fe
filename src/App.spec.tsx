@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 let mockShellBridge: any = {};
 let overviewV2On = false;
+let overviewV2Flag: 'registered' | 'absent' = 'registered';
 
 // Entitlements default to unrestricted so the flag/routing specs below exercise
 // flag behaviour alone; the permission specs drive this down to a real code set.
@@ -17,7 +18,11 @@ const unrestricted = {
 vi.mock('@so360/shell-context', () => ({
   useShellBridge: () => mockShellBridge,
   useModules: () => ({ isModuleEnabled: () => true }),
-  useFeatureFlags: () => ({ isFeatureEnabled: (key: string) => (key === 'submodule:insight:overview_v2' ? overviewV2On : true) }),
+  useFeatureFlags: () => ({
+    isFeatureEnabled: (key: string) => (key === 'submodule:insight:overview_v2' ? overviewV2On : true),
+    // The overview flag is absent when never registered (fail closed), present when registered.
+    effectiveFlags: overviewV2Flag === 'absent' ? {} : { 'submodule:insight:overview_v2': { enabled: overviewV2On, read_only: false, hidden_from_ui: false, state: 'enabled' } },
+  }),
   useShell: () => ({ businessSettings: { base_currency: 'USD', document_language: 'en-US', timezone: 'UTC' } }),
 }));
 
@@ -48,6 +53,7 @@ describe('App', () => {
     vi.resetAllMocks();
     mockShellBridge = {};
     overviewV2On = false;
+    overviewV2Flag = 'registered';
   });
 
   describe('Given no shell context', () => {
@@ -84,6 +90,15 @@ describe('App', () => {
 
     it('When submodule:insight:overview_v2 is off / Then / renders the legacy dashboard', async () => {
       overviewV2On = false;
+      mockShellBridge = { currentTenant: { id: 't1' }, currentOrg: { id: 'o1' }, accessToken: 'tok', effectiveFlagsLoaded: true, ...unrestricted };
+      render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>);
+      await waitFor(() => expect(screen.getByText('InsightDashboard')).toBeInTheDocument());
+      expect(screen.queryByText('InsightOverviewV2')).not.toBeInTheDocument();
+    });
+
+    it('Given the overview_v2 flag is not registered (isFeatureEnabled would say true) / When / is opened / Then the legacy dashboard stays (fails closed)', async () => {
+      overviewV2On = true;
+      overviewV2Flag = 'absent';
       mockShellBridge = { currentTenant: { id: 't1' }, currentOrg: { id: 'o1' }, accessToken: 'tok', effectiveFlagsLoaded: true, ...unrestricted };
       render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>);
       await waitFor(() => expect(screen.getByText('InsightDashboard')).toBeInTheDocument());
@@ -251,13 +266,11 @@ describe('App', () => {
       expect(screen.queryByTestId('insight-dash')).not.toBeInTheDocument();
     });
 
-    it('When the overview is opened with no codes at all / Then it stays reachable', async () => {
+    it('When the overview is opened without analytics.view / Then it is withheld with a notice, not a 403 error card', async () => {
       mockShellBridge = bridge({ hasAnyPermission: () => false, hasPermission: () => false });
       render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>);
-      await waitFor(() => {
-        expect(screen.getByTestId('insight-dash')).toBeInTheDocument();
-      });
-      expect(screen.queryByText(/don't have access/i)).not.toBeInTheDocument();
+      expect(await screen.findByText(/don't have access to this page/i)).toBeInTheDocument();
+      expect(screen.queryByTestId('insight-dash')).not.toBeInTheDocument();
     });
   });
 });

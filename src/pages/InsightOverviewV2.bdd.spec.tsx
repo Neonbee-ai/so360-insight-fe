@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 let mockShell: any;
 let enabledModules: string[];
+let flagOn: (k: string) => boolean = () => true;
 const navigateSpy = vi.fn();
 
 vi.mock('react-router-dom', async (orig) => ({ ...(await orig<typeof import('react-router-dom')>()), useNavigate: () => navigateSpy }));
@@ -13,7 +14,7 @@ vi.mock('@so360/shell-context', () => ({
     useShellBridge: () => mockShell,
     useShell: () => ({ currentOrg: { id: 'o1', name: 'Naiz Trading LLC' }, businessSettings: { base_currency: 'AED', document_language: 'en-US', timezone: 'UTC' } }),
     useModules: () => ({ isModuleEnabled: (m: string) => enabledModules.includes(m) }),
-    useFeatureFlags: () => ({ isFeatureEnabled: () => true }),
+    useFeatureFlags: () => ({ isFeatureEnabled: (k: string) => flagOn(k) }),
 }));
 vi.mock('../services/insightApi', () => ({
     insightApi: {
@@ -44,6 +45,7 @@ describe('InsightOverviewV2 (BDD)', () => {
     beforeEach(() => {
         vi.resetAllMocks();
         navigateSpy.mockReset();
+        flagOn = () => true;
         enabledModules = ['accounting', 'crm'];
         mockShell = { effectiveFlagsLoaded: true, permissionsLoaded: true, hasPermission: () => true, hasAnyPermission: () => true };
         api.getOverviewCards.mockResolvedValue(cardsResponse({ profit, cash }));
@@ -70,7 +72,8 @@ describe('InsightOverviewV2 (BDD)', () => {
         it('When the delta of a cost metric rises / Then it reads as a rise with the comparison caption', async () => {
             renderPage();
             const profitCard = await screen.findByTestId('overview-card-profit');
-            expect(within(profitCard).getByText('▲ 6.1%')).toBeInTheDocument();
+            expect(within(profitCard).getByTestId('kpi-delta-pct')).toHaveTextContent('+6.1%');
+            expect(within(profitCard).getByText('increase')).toBeInTheDocument();
             expect(within(profitCard).getByText(/vs 2026-11-01\.\.2026-11-19/)).toBeInTheDocument();
         });
     });
@@ -126,7 +129,7 @@ describe('InsightOverviewV2 (BDD)', () => {
         it('When Resolve is pressed and a note is submitted / Then the alert is resolved with that note and the aside reloads', async () => {
             api.resolveAlert.mockResolvedValue({});
             renderPage();
-            await userEvent.click(await screen.findByRole('button', { name: 'Resolve' }));
+            await userEvent.click(await screen.findByRole('button', { name: 'Resolve: Invoice INV-2311 is 74 days overdue' }));
             await userEvent.type(screen.getByLabelText('Resolution note'), 'Called the customer');
             await userEvent.click(screen.getByRole('button', { name: 'Resolve signal' }));
             await waitFor(() => expect(api.resolveAlert).toHaveBeenCalledWith('a1', 'Called the customer'));
@@ -135,7 +138,8 @@ describe('InsightOverviewV2 (BDD)', () => {
 
         it('When the note is left blank / Then nothing is sent', async () => {
             renderPage();
-            await userEvent.click(await screen.findByRole('button', { name: 'Resolve' }));
+            await userEvent.click(await screen.findByRole('button', { name: 'Resolve: Invoice INV-2311 is 74 days overdue' }));
+            expect(screen.getByRole('button', { name: 'Resolve signal' })).toBeDisabled();
             await userEvent.click(screen.getByRole('button', { name: 'Resolve signal' }));
             expect(api.resolveAlert).not.toHaveBeenCalled();
         });
@@ -155,6 +159,88 @@ describe('InsightOverviewV2 (BDD)', () => {
             renderPage();
             await screen.findByTestId('overview-card-profit');
             expect(screen.queryByTestId('overview-reports')).not.toBeInTheDocument();
+        });
+    });
+
+    describe('Given the plan flags (audit C2, C3, C6)', () => {
+        it('When submodule:insight:signals is off / Then the Action alerts aside is not rendered and alerts are not fetched', async () => {
+            flagOn = (k) => k !== 'submodule:insight:signals';
+            renderPage();
+            await screen.findByRole('tab', { name: 'Finance 1' });
+            expect(screen.queryByTestId('action-alerts')).not.toBeInTheDocument();
+            expect(api.getAlerts).not.toHaveBeenCalled();
+        });
+
+        it('When submodule:insight:ai_summary is off / Then an upgrade empty state replaces the summary and nothing is fetched', async () => {
+            flagOn = (k) => k !== 'submodule:insight:ai_summary';
+            renderPage();
+            expect(await screen.findByText(/available on a higher plan/)).toBeInTheDocument();
+            expect(api.getStructuredSummary).not.toHaveBeenCalled();
+        });
+
+        it('When only the BE-spelled regenerate flag is off / Then Refresh now is withheld (FE key matches action:insight:ai_summary:regenerate)', async () => {
+            flagOn = (k) => k !== 'action:insight:ai_summary:regenerate';
+            renderPage();
+            await screen.findByRole('tab', { name: 'Finance 1' });
+            expect(screen.queryByRole('button', { name: 'Refresh now' })).not.toBeInTheDocument();
+        });
+    });
+
+    describe('Given the layout and board copy (audit C16, C26, C34)', () => {
+        it('When Profit is not returned / Then every remaining card, and Reports, still span 4 columns (no index-based hole)', async () => {
+            api.getOverviewCards.mockResolvedValue(cardsResponse({ cash }));
+            renderPage();
+            const card = await screen.findByTestId('overview-card-cash');
+            expect(card.closest('[class*="col-span-4"]')).not.toBeNull();
+        });
+
+        it('When the page loads / Then the header meta shows the time only ("as of 17:10")', async () => {
+            renderPage();
+            expect(await screen.findByText(/Naiz Trading LLC · as of 17:10/)).toBeInTheDocument();
+        });
+
+        it('When the summary is generated / Then the footer reads "Generated 06:00 · refreshes every 6 hours"', async () => {
+            renderPage();
+            expect(await screen.findByText(/Generated 06:00 · refreshes every 6 hours/)).toBeInTheDocument();
+        });
+
+        it('When the Cash card renders / Then it has no drill link (no cash-forecast route exists) and the Profit card links to Profit and loss', async () => {
+            renderPage();
+            const cashCard = await screen.findByTestId('overview-card-cash');
+            expect(within(cashCard).queryByRole('link')).not.toBeInTheDocument();
+            expect(within(screen.getByTestId('overview-card-profit')).getByRole('link', { name: /Profit and loss/ })).toBeInTheDocument();
+        });
+    });
+
+    describe('Given summary states (audit C4)', () => {
+        it('When the summary fetch fails / Then the position says it could not load instead of staying blank', async () => {
+            api.getStructuredSummary.mockRejectedValue(new Error('boom'));
+            renderPage();
+            expect(await screen.findByText(/Couldn't load the summary/)).toBeInTheDocument();
+        });
+
+        it('When Neura is still generating / Then the position says so', async () => {
+            api.getStructuredSummary.mockResolvedValue({ current_position: '', issues: [], generating: true });
+            renderPage();
+            expect(await screen.findByText('Neura is writing this summary…')).toBeInTheDocument();
+        });
+
+        it('When Refresh now succeeds / Then "Summary updated" is announced in a polite live region', async () => {
+            api.regenerateAiSummary.mockResolvedValue({ current_position: 'Fresh.', issues: [] });
+            renderPage();
+            await userEvent.click(await screen.findByRole('button', { name: 'Refresh now' }));
+            await waitFor(() => expect(screen.getByTestId('summary-announce')).toHaveTextContent('Summary updated'));
+            expect(screen.getByTestId('summary-announce')).toHaveAttribute('aria-live', 'polite');
+        });
+    });
+
+    describe('Given nothing to show (audit C5)', () => {
+        it('When no card, segment or report is available / Then an empty state explains what to enable', async () => {
+            api.getOverviewCards.mockResolvedValue(cardsResponse({}));
+            api.getSegments.mockResolvedValue([]);
+            mockShell = { ...mockShell, hasPermission: () => false };
+            renderPage();
+            expect(await screen.findByText('Nothing to analyse yet')).toBeInTheDocument();
         });
     });
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Badge, Button, Card, Cluster, Link, Stack, SummaryRows, TwoLineCell } from '@so360/design-system';
+import { Badge, Button, Card, Cluster, Link, Stack, SummaryRows, Text } from '@so360/design-system';
 import type { Alert } from '../../types/insight';
 import { SEVERITY_LABEL, SEVERITY_TONE, moduleLabel, primaryAction } from '../../utils/overviewV2';
 
@@ -8,7 +8,7 @@ export interface ActionAlertsPanelProps {
     /** Total unresolved signals of the segment (the "All signals (n)" count). */
     total: number;
     canResolve: boolean;
-    /** Raised time already formatted in the org timezone. */
+    /** Raised time: "06:00" today, a short date otherwise. */
     formatRaised: (iso: string) => string;
     onNavigate: (to: string) => void;
     onResolve: (alert: Alert) => void;
@@ -30,16 +30,18 @@ export const ActionAlertsPanel: React.FC<ActionAlertsPanelProps> = ({ alerts, to
                             size="sm"
                             rows={[{
                                 key: 'meta',
-                                label: <Badge tone={SEVERITY_TONE[a.severity] ?? 'neutral'} size="sm">{SEVERITY_LABEL[a.severity] ?? a.severity}</Badge>,
+                                label: <Badge variant="muted" tone={SEVERITY_TONE[a.severity] ?? 'neutral'} size="sm">{SEVERITY_LABEL[a.severity] ?? a.severity}</Badge>,
                                 value: `${moduleLabel(a.module_code)} · ${formatRaised(a.created_at)}`,
                                 tone: 'muted',
                             }]}
                         />
-                        <TwoLineCell primary={a.title} />
-                        <Cluster gap="tight">
-                            {main && <Button size="sm" variant="primary" onClick={() => onNavigate(main.path)}>{main.label}</Button>}
-                            {more && <Button size="sm" variant="secondary" onClick={() => onNavigate(more.path)}>{more.label}</Button>}
-                            {canResolve && <Button size="sm" variant="ghost" onClick={() => onResolve(a)}>Resolve</Button>}
+                        <Text as="p" wrap="normal">{a.title}</Text>
+                        <Cluster gap="tight" justify="between">
+                            <Cluster gap="tight">
+                                {main && <Button size="sm" variant="primary" aria-label={`${main.label}: ${a.title}`} onClick={() => onNavigate(main.path)}>{main.label}</Button>}
+                                {more && <Button size="sm" variant="secondary" aria-label={`${more.label}: ${a.title}`} onClick={() => onNavigate(more.path)}>{more.label}</Button>}
+                            </Cluster>
+                            {canResolve && <Button size="sm" variant="ghost" aria-label={`Resolve: ${a.title}`} onClick={() => onResolve(a)}>Resolve</Button>}
                         </Cluster>
                     </Stack>
                 </Card>

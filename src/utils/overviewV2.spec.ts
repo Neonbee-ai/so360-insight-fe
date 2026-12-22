@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     buildBriefSegments, compareFromApi, compareToApi, deltaText, deltaTone, formatMetric, moduleLabel,
-    periodFromRange, primaryAction, visibleReports,
+    metricDelta, periodFromRange, primaryAction, raisedText, summaryFooter, visibleReports, SIGNAL_MODULES,
 } from './overviewV2';
 
 describe('deltaTone / deltaText', () => {
@@ -94,5 +94,54 @@ describe('visibleReports', () => {
     });
     it('Given nothing allowed / When listed / Then empty', () => {
         expect(visibleReports(() => false, () => true)).toEqual([]);
+    });
+});
+
+describe('metricDelta (audit C19, C39)', () => {
+    const f = { compactCurrency: (n: number) => `${n / 1000}k`, number: (n: number) => `${n}` };
+    const base = { key: 'x', unit: 'currency' as const, change_pct: null, delta_abs: null };
+    it('Given a percent metric / When worded / Then it moves in points with a spoken name', () => {
+        expect(metricDelta({ ...base, key: 'on_time_rate', unit: 'percent', change_pct: -2.5, delta_abs: -2.34 }, f)).toEqual({ text: '▼ 2.3 pts', tone: 'danger', aria: 'down 2.3 pts' });
+    });
+    it('Given the cash balance / When worded / Then it is an absolute amount', () => {
+        expect(metricDelta({ ...base, key: 'cash_balance', delta_abs: 96400 }, f)).toMatchObject({ text: '▲ 96.4k', tone: 'success' });
+    });
+    it('Given a currency metric / When worded / Then it is a percent, flipped in tone when a rise is bad', () => {
+        expect(metricDelta({ ...base, key: 'expenses', change_pct: 9 }, f)).toEqual({ text: '▲ 9.0%', tone: 'danger', aria: 'up 9.0 percent' });
+    });
+    it('Given no comparison / When worded / Then nothing', () => {
+        expect(metricDelta(base, f)).toBeNull();
+    });
+});
+
+describe('raisedText (audit C31)', () => {
+    const o = { timezone: 'UTC', locale: 'en-GB', formatDate: (v: string) => `D(${v.slice(0, 10)})`, now: new Date('2026-12-19T17:00:00Z') };
+    it('Given a time today / When worded / Then it is the time only', () => {
+        expect(raisedText('2026-12-19T06:00:00Z', o)).toBe('06:00');
+    });
+    it('Given an older time / When worded / Then it is the org short date', () => {
+        expect(raisedText('2026-12-18T06:00:00Z', o)).toBe('D(2026-12-18)');
+    });
+    it('Given a bad value / When worded / Then empty', () => {
+        expect(raisedText('nope', o)).toBe('');
+    });
+});
+
+describe('labels, modules and footer (audit C8, C34, C26)', () => {
+    it('Given fulfillment and dailystore / When labelled / Then the board spelling is used', () => {
+        expect(moduleLabel('module:fulfillment')).toBe('Fulfilment');
+        expect(moduleLabel('dailystore')).toBe('Daily Store');
+    });
+    it('Given the Signals module filter / When built / Then modules that raise alerts (inbox, support, documents, sign, forms, manufacturing) are offered', () => {
+        expect(SIGNAL_MODULES).toEqual(expect.arrayContaining(['inbox', 'support', 'documents', 'sign', 'forms', 'manufacturing']));
+    });
+    it('Given generated and next-refresh times / When worded / Then it reads "Generated 06:00 · refreshes every 6 hours"', () => {
+        expect(summaryFooter({ generated_at: '2026-12-19T06:00:00Z', next_refresh_at: '2026-12-19T12:00:00Z' }, () => '06:00')).toBe('Generated 06:00 · refreshes every 6 hours');
+        expect(summaryFooter({}, () => 'x')).toBeUndefined();
+    });
+    it('Given unverified report routes / When listed / Then they are hidden', () => {
+        const got = visibleReports(() => true, () => true);
+        expect(got.every((r) => r.verified)).toBe(true);
+        expect(got.map((r) => r.id)).not.toContain('aged');
     });
 });

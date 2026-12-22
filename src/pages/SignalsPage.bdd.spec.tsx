@@ -15,7 +15,7 @@ vi.mock('@so360/shell-context', () => ({
     useModules: () => ({ isModuleEnabled: () => true }),
     useFeatureFlags: () => ({ isFeatureEnabled: (k: string) => flagOn(k) }),
 }));
-vi.mock('../services/insightApi', () => ({ insightApi: { getAlerts: vi.fn(), resolveAlert: vi.fn() } }));
+vi.mock('../services/insightApi', () => ({ insightApi: { getAlerts: vi.fn(), resolveAlert: vi.fn(), getSegments: vi.fn() } }));
 
 import { SignalsPage } from './SignalsPage';
 import { insightApi } from '../services/insightApi';
@@ -40,6 +40,10 @@ describe('SignalsPage (BDD)', () => {
         flagOn = () => true;
         mockShell = { effectiveFlagsLoaded: true };
         api.getAlerts.mockResolvedValue(page([row()]));
+        api.getSegments.mockResolvedValue([
+            { segment_code: 'finance', visible: true }, { segment_code: 'revenue', visible: true },
+            { segment_code: 'execution', visible: true }, { segment_code: 'delivery', visible: true }, { segment_code: 'workforce', visible: false },
+        ]);
     });
 
     describe('Given the page opens', () => {
@@ -70,12 +74,28 @@ describe('SignalsPage (BDD)', () => {
             await waitFor(() => expect(api.getAlerts).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'critical' })));
         });
 
+        it('When the Segment filter is opened / Then segments the org cannot see (workforce) are not offered', async () => {
+            renderPage();
+            await screen.findByText('Invoice INV-2311 is 74 days overdue');
+            await waitFor(() => expect(screen.getByLabelText('Segment')).toBeInTheDocument());
+            expect(within(screen.getByLabelText('Segment')).queryByRole('option', { name: 'Workforce' })).not.toBeInTheDocument();
+            expect(within(screen.getByLabelText('Segment')).getByRole('option', { name: 'Finance' })).toBeInTheDocument();
+        });
+
+        it('When the Module filter is opened / Then modules that raise alerts (Inbox, Fulfilment) are offered with board spelling', async () => {
+            renderPage();
+            await screen.findByText('Invoice INV-2311 is 74 days overdue');
+            const mod = screen.getByLabelText('Module');
+            expect(within(mod).getByRole('option', { name: 'Inbox' })).toBeInTheDocument();
+            expect(within(mod).getByRole('option', { name: 'Fulfilment' })).toBeInTheDocument();
+        });
+
         it('When the Segment filter and the Status filter change / Then segment and status are sent to the server', async () => {
             renderPage();
             await screen.findByText('Invoice INV-2311 is 74 days overdue');
             await userEvent.selectOptions(screen.getByLabelText('Segment'), 'delivery');
             await waitFor(() => expect(api.getAlerts).toHaveBeenLastCalledWith(expect.objectContaining({ segment: 'delivery' })));
-            await userEvent.selectOptions(screen.getByLabelText('Status'), 'resolved');
+            await userEvent.click(screen.getByRole('radio', { name: 'Resolved' }));
             await waitFor(() => expect(api.getAlerts).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'resolved', segment: 'delivery' })));
         });
     });
@@ -83,9 +103,9 @@ describe('SignalsPage (BDD)', () => {
     describe('Given a row with recommended actions', () => {
         it('When the primary action is pressed / Then the app navigates to its path', async () => {
             renderPage();
-            await userEvent.click(await screen.findByRole('button', { name: 'Send reminder' }));
+            await userEvent.click(await screen.findByRole('button', { name: 'Send reminder: Invoice INV-2311 is 74 days overdue' }));
             expect(navigateSpy).toHaveBeenCalledWith('/accounting/invoices/2311');
-            await userEvent.click(screen.getByRole('button', { name: 'Open invoice' }));
+            await userEvent.click(screen.getByRole('button', { name: 'Open invoice: Invoice INV-2311 is 74 days overdue' }));
             expect(navigateSpy).toHaveBeenCalledWith('/accounting/invoices/2311/view');
         });
     });
@@ -95,7 +115,7 @@ describe('SignalsPage (BDD)', () => {
             api.resolveAlert.mockResolvedValue({});
             renderPage();
             const rowEl = (await screen.findByText('Invoice INV-2311 is 74 days overdue')).closest('[role="row"]') as HTMLElement;
-            await userEvent.click(within(rowEl).getByRole('button', { name: 'Resolve' }));
+            await userEvent.click(within(rowEl).getByRole('button', { name: 'Resolve: Invoice INV-2311 is 74 days overdue' }));
             await userEvent.type(screen.getByLabelText('Resolution note'), 'Payment promised 24 Dec');
             await userEvent.click(screen.getByRole('button', { name: 'Resolve signal' }));
             await waitFor(() => expect(api.resolveAlert).toHaveBeenCalledWith('a1', 'Payment promised 24 Dec'));
@@ -105,7 +125,7 @@ describe('SignalsPage (BDD)', () => {
         it('When the note is blank / Then nothing is sent', async () => {
             renderPage();
             const rowEl = (await screen.findByText('Invoice INV-2311 is 74 days overdue')).closest('[role="row"]') as HTMLElement;
-            await userEvent.click(within(rowEl).getByRole('button', { name: 'Resolve' }));
+            await userEvent.click(within(rowEl).getByRole('button', { name: 'Resolve: Invoice INV-2311 is 74 days overdue' }));
             await userEvent.click(screen.getByRole('button', { name: 'Resolve signal' }));
             expect(api.resolveAlert).not.toHaveBeenCalled();
         });
@@ -114,7 +134,30 @@ describe('SignalsPage (BDD)', () => {
             flagOn = (k) => k !== 'action:insight:signals:resolve';
             renderPage();
             await screen.findByText('Invoice INV-2311 is 74 days overdue');
-            expect(screen.queryByRole('button', { name: 'Resolve' })).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /^Resolve:/ })).not.toBeInTheDocument();
+        });
+
+        it('When the row is shown / Then Resolve is an inline button in the Action cell, not in an overflow menu', async () => {
+            renderPage();
+            const rowEl = (await screen.findByText('Invoice INV-2311 is 74 days overdue')).closest('[role="row"]') as HTMLElement;
+            expect(within(rowEl).getByRole('button', { name: /^Resolve:/ })).toBeInTheDocument();
+            expect(within(rowEl).queryByRole('button', { name: /more|actions/i })).not.toBeInTheDocument();
+        });
+    });
+
+    describe('Given the header (audit C33, C29, C31)', () => {
+        it('When it loads / Then "← Executive summary" is a header button that goes back to /insight, not a breadcrumb', async () => {
+            renderPage();
+            await userEvent.click(await screen.findByRole('button', { name: '← Executive summary' }));
+            expect(navigateSpy).toHaveBeenCalledWith('/insight');
+        });
+
+        it('When a signal raised today is listed / Then Raised shows the time only', async () => {
+            const now = new Date();
+            api.getAlerts.mockResolvedValue(page([row({ created_at: now.toISOString() })]));
+            renderPage();
+            const rowEl = (await screen.findByText('Invoice INV-2311 is 74 days overdue')).closest('[role="row"]') as HTMLElement;
+            expect(within(rowEl).getByText(/^\d{2}:\d{2}$/)).toBeInTheDocument();
         });
     });
 
@@ -123,8 +166,8 @@ describe('SignalsPage (BDD)', () => {
             api.getAlerts.mockResolvedValue(page([row({ resolved_at: '2026-12-19T09:00:00Z', resolved_by_person: { id: 'u1', name: 'Anusree' }, resolution_note: 'Called Gulf Interiors' })]));
             renderPage();
             expect(await screen.findByText(/Resolved by Anusree: Called Gulf Interiors/)).toBeInTheDocument();
-            expect(screen.queryByRole('button', { name: 'Send reminder' })).not.toBeInTheDocument();
-            expect(screen.queryByRole('button', { name: 'Resolve' })).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /^Send reminder/ })).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /^Resolve:/ })).not.toBeInTheDocument();
         });
     });
 
@@ -144,7 +187,7 @@ describe('SignalsPage (BDD)', () => {
         it('When the signals feature is not in the plan / Then an upgrade empty state replaces the list and nothing is fetched', async () => {
             flagOn = (k) => k !== 'submodule:insight:signals';
             renderPage();
-            expect(await screen.findByText(/available on Growth plans/)).toBeInTheDocument();
+            expect(await screen.findByText(/available on a higher plan/)).toBeInTheDocument();
             expect(api.getAlerts).not.toHaveBeenCalled();
         });
     });

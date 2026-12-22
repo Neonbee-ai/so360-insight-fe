@@ -37,13 +37,6 @@ export interface KpiTarget {
     updated_at: string;
 }
 
-export interface CorrelationPair {
-    kpi_code_a: string;
-    kpi_code_b: string;
-    correlation: number;
-    direction: 'same' | 'inverse';
-}
-
 export interface RecommendedAction {
     label: string;
     path: string;
@@ -197,6 +190,10 @@ export interface OverviewMetric {
     unit: 'currency' | 'count' | 'percent';
     previous: number | null;
     change_pct: number | null;
+    /** value - previous, same unit as value (points for percent metrics); null without a comparison. */
+    delta_abs?: number | null;
+    /** Context line under the row (e.g. the ISO date an expected balance is for). */
+    caption?: string;
     trend: 'up' | 'down' | 'stable' | null;
     /** Share of the card total, 0..1 (per-row bar). Filled for profit, cash and pipeline rows; missing = no bar. */
     share?: number | null;
@@ -211,6 +208,8 @@ export interface OverviewCard {
     metrics: OverviewMetric[];
     /** Trend of the headline, at most 12 points, `t` = UTC ISO. `[]` or missing = no sparkline (cash and pipeline are point-in-time). */
     series?: { t: string; v: number }[];
+    /** Pipeline only: open deals per stage (count, value, share of open value). */
+    breakdown?: { key: string; label: string; count: number; value: number; share: number }[];
 }
 
 export interface OverviewDateRange {

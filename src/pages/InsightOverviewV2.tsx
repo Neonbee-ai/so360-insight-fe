@@ -7,14 +7,14 @@ import {
 import { useFormatters } from '@so360/formatters';
 import { useFeatureFlags, useModules, useShell, useShellBridge } from '@so360/shell-context';
 import { insightApi } from '../services/insightApi';
-import type { Alert, OverviewCardsResponse, OverviewPeriod, SegmentSummary } from '../types/insight';
+import type { OverviewCardsResponse, OverviewPeriod, SegmentSummary } from '../types/insight';
 import {
-    PERIOD_LABEL, compareFromApi, compareToApi, periodFromRange, visibleReports,
+    PERIOD_LABEL, compareFromApi, compareToApi, periodFromRange, raisedText, visibleReports,
 } from '../utils/overviewV2';
 import { ExecutiveSummary } from '../components/overview/ExecutiveSummary';
 import { QuestionCard } from '../components/overview/QuestionCard';
 import { ReportsCard } from '../components/overview/ReportsCard';
-import { ResolveSignalModal } from '../components/overview/ResolveSignalModal';
+import { useResolveAlert } from '../components/overview/useResolveAlert';
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const toDate = (t: Date): string => iso(t);
@@ -26,14 +26,18 @@ export const PERIOD_PRESETS: DateRangePreset[] = [
     { label: 'This year', getRange: (t) => ({ start: iso(new Date(t.getFullYear(), 0, 1)), end: toDate(t) }) },
 ];
 
-/** Drill-down link under each question card (module report pages). */
-const CARD_LINKS: Record<string, { label: string; to: string }> = {
+/** Drill-down link under each question card. Only routes that exist: no cash-forecast or pipeline report page yet, so those cards carry no link. */
+export const CARD_LINKS: Record<string, { label: string; to: string }> = {
     profit: { label: 'Profit and loss', to: '/accounting/statements' },
-    cash: { label: 'Cash flow forecast', to: '/accounting/statements' },
-    sales: { label: 'Sales by product', to: '/crm/reports/sales' },
-    pipeline: { label: 'Pipeline report', to: '/crm/reports/sales' },
-    delivery: { label: 'Fulfilment report', to: '/fulfillment' },
+    sales: { label: 'Sales report', to: '/crm/reports/sales' },
+    delivery: { label: 'Fulfilment report', to: '/fulfillment/analytics' },
 };
+
+/** Board subtitle under each card title; period-based cards follow the selected period. */
+const cardSubtitle = (key: string, period: string): string =>
+    key === 'cash' ? 'Bank balance and the next 30 days' : key === 'pipeline' ? 'Open deals, weighted by stage' : period;
+
+const CARD_ORDER = ['profit', 'cash', 'sales', 'pipeline', 'delivery'] as const;
 
 /** /insight Overview v2 (flag submodule:insight:overview_v2): executive summary, five question cards, reports. */
 export const InsightOverviewV2: React.FC = () => {
@@ -54,9 +58,8 @@ export const InsightOverviewV2: React.FC = () => {
     const [segments, setSegments] = useState<SegmentSummary[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [resolving, setResolving] = useState<Alert | null>(null);
-    const [resolveBusy, setResolveBusy] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
+    const { requestResolve, dialog } = useResolveAlert(() => setReloadKey((k) => k + 1));
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -78,7 +81,9 @@ export const InsightOverviewV2: React.FC = () => {
     useEffect(() => { void load(); }, [load]);
 
     const flagsLoaded = shell?.effectiveFlagsLoaded;
-    const canRefresh = Boolean(flagsLoaded && (isFeatureEnabled('action:insight:ai_summary_regenerate') ?? true));
+    const canRefresh = Boolean(flagsLoaded && (isFeatureEnabled('action:insight:ai_summary:regenerate') ?? true));
+    const canViewSignals = Boolean(flagsLoaded && (isFeatureEnabled('submodule:insight:signals') ?? true));
+    const canViewSummary = Boolean(flagsLoaded && (isFeatureEnabled('submodule:insight:ai_summary') ?? true));
     const canResolve = Boolean(flagsLoaded && (isFeatureEnabled('action:insight:signals:resolve') ?? true));
     const hasPermission = (code: string) => Boolean(shell?.hasPermission?.(code) ?? shell?.hasAnyPermission?.(code));
     const reports = useMemo(() => visibleReports(isModuleEnabled, hasPermission), [isModuleEnabled, shell]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -87,24 +92,15 @@ export const InsightOverviewV2: React.FC = () => {
     const compareText = data?.compare.range ? `vs ${formatCompareRange({ start: data.compare.range.from, end: data.compare.range.to }, businessSettings?.document_language)}` : '';
     const formatters = { compactCurrency: (n: number) => fmt.formatCompactCurrency(n).replace(/^[^\d-]+/, ''), number: (n: number) => fmt.formatNumber(n) };
 
-    const confirmResolve = async (note: string) => {
-        if (!resolving) return;
-        setResolveBusy(true);
-        try {
-            await insightApi.resolveAlert(resolving.id, note);
-            toast.success('Signal resolved');
-            setResolving(null);
-            setReloadKey((k) => k + 1);
-        } catch {
-            /* the API client already toasted the failure */
-        } finally {
-            setResolveBusy(false);
-        }
-    };
+    const timeOf = (iso: string) => raisedText(iso, { timezone: businessSettings?.timezone, locale: businessSettings?.document_language, formatDate: fmt.formatDate, now: new Date(iso) });
+    const raised = (iso: string) => raisedText(iso, { timezone: businessSettings?.timezone, locale: businessSettings?.document_language, formatDate: fmt.formatDate });
 
     const cards = data?.cards ?? {};
+    const shownCards = CARD_ORDER.filter((k) => cards[k]);
+    const visibleSegments = segments.filter((s) => s.visible !== false);
+    const nothingToShow = !loading && !!data && shownCards.length === 0 && visibleSegments.length === 0 && reports.length === 0;
     const orgName = currentOrg?.name ?? '';
-    const description = [orgName, data ? `as of ${fmt.formatDateTime(data.as_of)}` : ''].filter(Boolean).join(' · ');
+    const description = [orgName, data ? `as of ${timeOf(data.as_of)}` : ''].filter(Boolean).join(' · ');
 
     return (
         <>
@@ -134,6 +130,7 @@ export const InsightOverviewV2: React.FC = () => {
                             onChange={(r) => {
                                 const next = data ? periodFromRange(r.start, data.period.range.to) : null;
                                 if (next) setPeriod(next);
+                                else toast.info('Pick month, quarter or year to date');
                             }}
                             compare={{
                                 locale: businessSettings?.document_language,
@@ -151,6 +148,8 @@ export const InsightOverviewV2: React.FC = () => {
                 bottom={
                     error ? (
                         <EmptyState title="Failed to load the overview" description={error} action={{ label: 'Retry', onClick: () => void load() }} />
+                    ) : nothingToShow ? (
+                        <EmptyState title="Nothing to analyse yet" description="Enable Accounting, CRM or Fulfilment to see your numbers here." />
                     ) : (
                         <Grid columns="auto" gap="md">
                             <Grid.Item span={12}>
@@ -158,20 +157,23 @@ export const InsightOverviewV2: React.FC = () => {
                                     segments={segments}
                                     canRefresh={canRefresh}
                                     canResolve={canResolve}
-                                    formatDateTime={fmt.formatDateTime}
+                                    canViewSummary={canViewSummary}
+                                    canViewSignals={canViewSignals}
+                                    formatTime={timeOf}
+                                    formatRaised={raised}
                                     onNavigate={navigate}
-                                    onResolve={setResolving}
+                                    onResolve={(a) => requestResolve(a.id, a.title)}
                                     reloadKey={reloadKey}
                                 />
                             </Grid.Item>
-                            {(['profit', 'cash', 'sales', 'pipeline', 'delivery'] as const).map((key, i) => {
-                                const card = cards[key];
-                                if (!card) return null;
+                            {shownCards.map((key) => {
+                                const card = cards[key]!;
                                 return (
-                                    <Grid.Item key={key} span={i < 3 ? 4 : 6}>
+                                    <Grid.Item key={key} span={4}>
                                         <QuestionCard
                                             card={card}
-                                            periodLabel={PERIOD_LABEL[period]}
+                                            subtitle={cardSubtitle(key, PERIOD_LABEL[period])}
+                                            formatDate={fmt.formatDate}
                                             compareLabel={compareText}
                                             currency={fmt.currency}
                                             formatters={formatters}
@@ -181,20 +183,14 @@ export const InsightOverviewV2: React.FC = () => {
                                     </Grid.Item>
                                 );
                             })}
-                            <Grid.Item span={12}>
+                            <Grid.Item span={4}>
                                 <ReportsCard reports={reports} onNavigate={navigate} />
                             </Grid.Item>
                         </Grid>
                     )
                 }
             />
-            <ResolveSignalModal
-                open={resolving !== null}
-                signalTitle={resolving?.title}
-                busy={resolveBusy}
-                onClose={() => setResolving(null)}
-                onConfirm={confirmResolve}
-            />
+            {dialog}
         </>
     );
 };
