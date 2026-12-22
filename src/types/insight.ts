@@ -197,6 +197,10 @@ export interface OverviewMetric {
     trend: 'up' | 'down' | 'stable' | null;
     /** Share of the card total, 0..1 (per-row bar). Filled for profit, cash and pipeline rows; missing = no bar. */
     share?: number | null;
+    /** Text headline for rows whose value is a name (top product, top customer); `value` is then that row's revenue. */
+    display_value?: string;
+    /** Active target and progress toward it in percent (may exceed 100); revenue on the month period only. */
+    target?: { value: number; progress_pct: number };
 }
 
 export interface OverviewCard {
@@ -208,7 +212,7 @@ export interface OverviewCard {
     metrics: OverviewMetric[];
     /** Trend of the headline, at most 12 points, `t` = UTC ISO. `[]` or missing = no sparkline (cash and pipeline are point-in-time). */
     series?: { t: string; v: number }[];
-    /** Pipeline only: open deals per stage (count, value, share of open value). */
+    /** Pipeline: open deals per stage. Sales: top 3 products by invoiced revenue (count = invoice lines). Share of the total. */
     breakdown?: { key: string; label: string; count: number; value: number; share: number }[];
 }
 

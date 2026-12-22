@@ -63,4 +63,33 @@ describe('QuestionCard (board pass, audit C17-C24, C39)', () => {
         expect(within(row).getByText('Qualified · 14 deals')).toBeInTheDocument();
         expect(within(row).getByRole('progressbar', { name: 'Qualified share' })).toHaveAttribute('aria-valuenow', '40');
     });
+    it('Given a revenue row with a target / When rendered / Then the progress caption sits under it', () => {
+        render1(base({ metrics: [m('net', 86400), m('revenue', 412300, { target: { value: 600000, progress_pct: 68.7 } })] }));
+        expect(screen.getByTestId('overview-target')).toHaveTextContent('69% of 600000 target');
+    });
+    it('Given a gross margin row in points / When rendered / Then it reads as a percent with a points chip', () => {
+        render1(base({ metrics: [m('net', 1), m('gross_margin', 31.4, { unit: 'percent', delta_abs: -1.2, change_pct: -3.7 })] }));
+        const row = screen.getByTestId('overview-row-gross_margin');
+        expect(within(row).getByText(/31\.4%/)).toBeInTheDocument();
+        expect(within(row).getByText(/1\.2 pts/)).toBeInTheDocument();
+    });
+    it('Given a sales card with a top product / When rendered / Then the product name is the text headline with its revenue and the top customer is a row', () => {
+        render1(base({
+            code: 'sales',
+            metrics: [m('won_value', 900), m('top_product', 118600, { label: 'Top product', display_value: 'Aluminium profile 6063' }), m('top_customer', 29400, { label: 'Top customer', display_value: 'Al Noor Trading' })],
+            breakdown: [{ key: 'p1', label: 'Aluminium profile 6063', count: 4, value: 118600, share: 0.6 }],
+        }));
+        expect(within(screen.getByTestId('overview-headline-sales')).getByText('Aluminium profile 6063')).toBeInTheDocument();
+        expect(screen.getByTestId('overview-headline-revenue')).toHaveTextContent('118600 revenue');
+        expect(within(screen.getByTestId('overview-row-top_customer')).getByText(/Al Noor Trading/)).toBeInTheDocument();
+        expect(screen.getByTestId('overview-row-won_value')).toBeInTheDocument();
+        const stage = screen.getByTestId('overview-stage-p1');
+        expect(within(stage).getByText('Aluminium profile 6063')).toBeInTheDocument();
+        expect(within(stage).queryByText(/deals/)).toBeNull();
+    });
+    it('Given late orders and items below reorder / When rendered / Then late orders carry a Late chip and both are count rows', () => {
+        render1(base({ code: 'delivery', metrics: [m('on_time_rate', 95, { unit: 'percent' }), m('late_orders', 6, { unit: 'count', label: 'Orders late' }), m('below_reorder', 3, { unit: 'count', label: 'Items below reorder level' })] }));
+        expect(within(screen.getByTestId('overview-row-late_orders')).getByText('Late')).toBeInTheDocument();
+        expect(within(screen.getByTestId('overview-row-below_reorder')).queryByText('Late')).toBeNull();
+    });
 });
