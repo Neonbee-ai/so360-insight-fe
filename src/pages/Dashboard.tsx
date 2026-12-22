@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
-import { toast, Card, DashboardPageTemplate, EmptyState, Grid, KpiCard, Stack } from '@so360/design-system';
+import { Card, DashboardPageTemplate, EmptyState, Grid, KpiCard, Stack } from '@so360/design-system';
 import { insightApi } from '../services/insightApi';
 import { KPICard } from '../components/KPICard';
 import { AlertCard } from '../components/AlertCard';
+import { useResolveAlert } from '../components/overview/useResolveAlert';
 import type { Dashboard as DashboardType, Alert } from '../types/insight';
 import { useFormatters } from '@so360/formatters';
 import { useShell } from '@so360/shell-context';
@@ -59,16 +60,8 @@ export const Dashboard: React.FC = () => {
         }
     };
 
-    const handleResolveAlert = async (alertId: string) => {
-        try {
-            await insightApi.resolveAlert(alertId, 'Resolved from dashboard');
-            toast.success('Alert resolved');
-            loadRecentAlerts();
-            loadDashboard();
-        } catch (err) {
-            console.error('Failed to resolve alert:', err);
-        }
-    };
+    const { requestResolve, dialog: resolveDialog } = useResolveAlert(() => { loadRecentAlerts(); loadDashboard(); });
+    const handleResolveAlert = (alertId: string) => requestResolve(alertId, recentAlerts.find((a) => a.id === alertId)?.title);
 
     if (loading) {
         return <DashboardPageTemplate trail={[]} title="Insight Dashboard" loading loadingKpis={4} />;
@@ -121,6 +114,7 @@ export const Dashboard: React.FC = () => {
                         <EmptyState title="No active alerts. Everything looks good!" />
                     )}
                 </Card>
+                {resolveDialog}
             </Stack>
         </DashboardPageTemplate>
     );
