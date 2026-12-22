@@ -120,11 +120,28 @@ describe('insightApi', () => {
     });
   });
 
+  describe('Given getAlerts with the Home v2 filters', () => {
+    it('When segment, status and search are given / Then they are sent as query params', async () => {
+      mockGet.mockResolvedValue({ data: { data: [], total: 0, counts: { critical: 0, warning: 0, info: 0 } } });
+      await insightApi.getAlerts({ segment: 'finance', status: 'resolved', search: 'inv', limit: 2 });
+      expect(mockGet).toHaveBeenCalledWith('/alerts', { params: { segment: 'finance', status: 'resolved', search: 'inv', limit: 2 } });
+    });
+  });
+
+  describe('Given getOverviewCards', () => {
+    it('When called / Then GETs /overview/cards with period and compare', async () => {
+      mockGet.mockResolvedValue({ data: { cards: {} } });
+      await insightApi.getOverviewCards('quarter', 'last_year');
+      expect(mockGet).toHaveBeenCalledWith('/overview/cards', { params: { period: 'quarter', compare: 'last_year' } });
+    });
+  });
+
   describe('Given resolveAlert', () => {
     it('When called / Then sends POST', async () => {
       mockPost.mockResolvedValue({ data: { id: 's1', resolved_at: '2024-01-01' } });
       const result = await insightApi.resolveAlert('s1', 'Done');
       expect(result.resolved_at).toBeDefined();
+      expect(mockPost).toHaveBeenCalledWith('/alert/resolve/s1', { resolution_note: 'Done' });
     });
   });
 
@@ -219,14 +236,6 @@ describe('insightApi', () => {
       mockGet.mockResolvedValue({ data: { kpis: [{ kpi_code: 'revenue' }] } });
       await insightApi.getDashboard();
       expect(mockGet).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('Given getCorrelations', () => {
-    it('When called / Then returns correlation pairs', async () => {
-      mockGet.mockResolvedValue({ data: [{ kpi_code_a: 'a', kpi_code_b: 'b', correlation: 0.8, direction: 'same' }] });
-      const result = await insightApi.getCorrelations();
-      expect(result[0].direction).toBe('same');
     });
   });
 

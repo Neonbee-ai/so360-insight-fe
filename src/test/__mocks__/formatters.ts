@@ -11,6 +11,8 @@ export const formatNumber = (n: number, _locale?: string, opts?: { decimals?: nu
     minimumFractionDigits: opts?.decimals ?? 0,
     maximumFractionDigits: opts?.decimals ?? 0,
   }).format(n);
+export const formatCompactNumber = (n: number, locale: string = 'en-US', maximumFractionDigits: number = 1) =>
+  n === null || n === undefined || isNaN(n) ? '-' : new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: 'short', maximumFractionDigits }).format(n);
 export const formatPercent = (n: number) => `${n}%`;
 // Real formatPercentage takes a FRACTION (0.15 -> "15%"), matching Intl's
 // 'percent' style — callers (e.g. chartUtils' wrapper) divide 0-100 values by
@@ -34,5 +36,8 @@ export const useFormatters = (opts?: any) => {
     formatPercent,
     formatPercentage: (v: number, decimals?: number) => formatPercentage(v, locale, decimals),
     formatDateTime,
+    formatCompactCurrency: (v: number) => `${currency} ${new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(v)}`,
+    currency,
+    locale,
   };
 };

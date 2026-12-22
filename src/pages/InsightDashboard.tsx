@@ -10,8 +10,7 @@ import { ManufacturingSegment } from '../components/segments/ManufacturingSegmen
 import { DataFreshnessIndicator } from '../components/DataFreshnessIndicator';
 import { insightApi } from '../services/insightApi';
 import type { SegmentSummary } from '../types/insight';
-import { useModules, useFeatureFlags, useShellBridge } from '@so360/shell-context';
-import { SEGMENT_MODULE_DEPS } from '../constants/moduleMapping';
+import { useFeatureFlags, useShellBridge } from '@so360/shell-context';
 
 const KNOWN_SEGMENT_TABS = ['revenue', 'execution', 'manufacturing', 'delivery', 'workforce', 'finance'];
 
@@ -94,7 +93,6 @@ export const InsightDashboard: React.FC<InsightDashboardProps> = ({ initialTab }
     const cooldownUntilRef = useRef(0);
     const [refreshError, setRefreshError] = useState<string | null>(null);
     const freshnessKey = useRef(0);
-    const { isModuleEnabled } = useModules();
     const { isFeatureEnabled } = useFeatureFlags();
     const shell = useShellBridge();
     const flagsLoaded = shell?.effectiveFlagsLoaded;
@@ -222,9 +220,10 @@ export const InsightDashboard: React.FC<InsightDashboardProps> = ({ initialTab }
         if (tab.id === 'workforce') {
             if (!canViewWorkforce) return false;
         }
-        const deps = SEGMENT_MODULE_DEPS[tab.id];
-        if (!deps) return true;
-        return deps.some(mod => isModuleEnabled(mod));
+        // Module + permission visibility is computed server-side (GET /segments `visible`); Manufacturing has no
+        // server segment and stays always-visible, and tabs stay visible until the segment list has loaded.
+        const segment = segments.find(s => s.segment_code === tab.id);
+        return segment ? segment.visible !== false : true;
     });
 
     // Build final tabs: "At a Glance" always first, then visible segment tabs

@@ -10,6 +10,8 @@ import { MemoryRouter } from 'react-router-dom';
  * when Delivery is hidden the landing falls back to At a Glance.
  */
 const ALL_MODULES = ['crm', 'accounting', 'projects', 'inventory', 'procurement', 'fulfillment', 'people', 'timesheet'];
+/** Segment visibility is server-side now (GET /segments `visible`); the FE no longer maps modules to segments. */
+const segment = (code: string, visible: boolean) => ({ segment_code: code, visible });
 
 let mockShell: any;
 let enabledModules: string[];
@@ -87,8 +89,8 @@ describe('InsightDashboard logistics landing (BDD)', () => {
       expect(activeTab()).toBe('delivery');
     });
 
-    it('When only the fulfillment module is enabled / Then Delivery is still visible and is the landing tab', async () => {
-      enabledModules = ['fulfillment'];
+    it('When the server marks only Delivery visible / Then Delivery is still visible and is the landing tab', async () => {
+      mockApi.getSegments.mockResolvedValue([segment('delivery', true), segment('revenue', false)]);
       renderAt();
       await waitFor(() => expect(screen.getByTestId('segment-tab')).toHaveTextContent('delivery'));
       expect(screen.getByTestId('tab-delivery')).toBeInTheDocument();
@@ -118,8 +120,8 @@ describe('InsightDashboard logistics landing (BDD)', () => {
   });
 
   describe('Given a logistics organization whose Delivery tab is hidden', () => {
-    it('When none of the delivery modules is enabled / Then the dashboard falls back to At a Glance', async () => {
-      enabledModules = ['crm', 'accounting'];
+    it('When the server marks Delivery not visible / Then the dashboard falls back to At a Glance', async () => {
+      mockApi.getSegments.mockResolvedValue([segment('delivery', false)]);
       renderAt();
       await waitFor(() => expect(screen.getByTestId('at-a-glance')).toBeInTheDocument());
       expect(screen.queryByTestId('tab-delivery')).not.toBeInTheDocument();
