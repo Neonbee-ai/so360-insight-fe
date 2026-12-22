@@ -69,6 +69,12 @@ describe('InsightOverviewV2 (BDD)', () => {
             expect(screen.queryByTestId('overview-card-delivery')).not.toBeInTheDocument();
         });
 
+        it('When a currency metric is compacted / Then it uses the org currency from business settings, not a bare number', async () => {
+            renderPage();
+            const cashCard = await screen.findByTestId('overview-card-cash');
+            expect(within(cashCard).getByText(/AED\s*1\.3M/)).toBeInTheDocument();
+        });
+
         it('When the delta of a cost metric rises / Then it reads as a rise with the comparison caption', async () => {
             renderPage();
             const profitCard = await screen.findByTestId('overview-card-profit');

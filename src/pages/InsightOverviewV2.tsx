@@ -4,7 +4,7 @@ import {
     DashboardPageTemplate, DateRangePicker, EmptyState, Grid, SegmentedControl, toast, formatCompareRange,
     type DateRange, type DateRangePreset,
 } from '@so360/design-system';
-import { formatCompactNumber, useFormatters } from '@so360/formatters';
+import { useFormatters } from '@so360/formatters';
 import { useFeatureFlags, useModules, useShell, useShellBridge } from '@so360/shell-context';
 import { insightApi } from '../services/insightApi';
 import type { OverviewCardsResponse, OverviewPeriod, SegmentSummary } from '../types/insight';
@@ -86,7 +86,7 @@ export const InsightOverviewV2: React.FC = () => {
 
     const range: DateRange = data ? { start: data.period.range.from, end: data.period.range.to } : { start: '', end: '' };
     const compareText = data?.compare.range ? `vs ${formatCompareRange({ start: data.compare.range.from, end: data.compare.range.to }, businessSettings?.document_language)}` : '';
-    const formatters = { compactCurrency: (n: number) => formatCompactNumber(n, businessSettings?.document_language), number: (n: number) => fmt.formatNumber(n) };
+    const formatters = { compactCurrency: (n: number) => fmt.formatCompactCurrency(n), number: (n: number) => fmt.formatNumber(n) };
 
     const timeOf = (iso: string) => raisedText(iso, { timezone: businessSettings?.timezone, locale: businessSettings?.document_language, formatDate: fmt.formatDate, now: new Date(iso) });
     const raised = (iso: string) => raisedText(iso, { timezone: businessSettings?.timezone, locale: businessSettings?.document_language, formatDate: fmt.formatDate });
