@@ -122,8 +122,8 @@ Grid.Item = GridItem;
 export const Stack: any = passthrough();
 export const Cluster: any = passthrough();
 export const Split: any = passthrough();
-export const KpiCard = ({ label, value, hint, onClick, format, prefix, suffix, delta, deltaAbs, formatDeltaAbs, deltaLabel, series, icon: _i, loading: _l, name: _n, className: _c, ...props }: any) =>
-  React.createElement('div', { 'data-testid': props['data-testid'] ?? 'kpi-card-ds', ...(onClick ? { role: 'button', onClick } : {}) },
+export const KpiCard = ({ label, value, hint, onClick, format, prefix, suffix, delta, deltaAbs, formatDeltaAbs, deltaLabel, series, bare, icon: _i, loading: _l, name: _n, className: _c, ...props }: any) =>
+  React.createElement('div', { 'data-testid': props['data-testid'] ?? 'kpi-card-ds', 'data-bare': bare ? 'true' : undefined, ...(onClick ? { role: 'button', onClick } : {}) },
     React.createElement('span', null, label), ' ',
     prefix != null && prefix !== false ? React.createElement('small', { 'data-testid': 'kpi-prefix' }, prefix) : null,
     React.createElement('span', null, format && typeof value === 'number' ? format(value) : value),
@@ -248,7 +248,7 @@ export const DateRangePicker = ({ presets = [], onChange, compare, value }: any)
   React.createElement('div', { 'data-testid': 'range-picker', 'data-start': value?.start, 'data-end': value?.end, 'data-compare': compare?.mode },
     presets.map((p: any) => React.createElement('button', { key: p.label, type: 'button', onClick: () => onChange?.(p.getRange(new Date())) }, p.label)),
     (compare?.options ?? []).map((o: any) => React.createElement('button', { key: o.value, type: 'button', onClick: () => compare.onModeChange(o.value, null) }, o.label)));
-export const BriefCard = ({ title, description, segments = [], segment, onSegmentChange, aside, generatedAt, onRefresh, refreshing, refreshLabel = 'Refresh now' }: any) => {
+export const BriefCard = ({ title, description, segments = [], segment, onSegmentChange, aside, generatedAt, onRefresh, refreshing, refreshLabel = 'Refresh now', announce }: any) => {
   const active = segments.find((s: any) => s.id === segment) ?? segments[0];
   return React.createElement('section', { 'aria-label': title, 'data-testid': 'brief-card' },
     React.createElement('h2', null, title), description ? React.createElement('p', null, description) : null,
@@ -259,10 +259,15 @@ export const BriefCard = ({ title, description, segments = [], segment, onSegmen
       active.issues.map((it: any) => React.createElement('div', { key: it.id, 'data-testid': 'brief-issue' },
         React.createElement('span', null, it.issue), React.createElement('span', null, it.solution),
         it.action ? React.createElement('button', { type: 'button', onClick: it.action.onClick }, it.action.label) : null))) : null,
+    announce !== undefined ? React.createElement('span', { 'data-slot': 'announce', 'aria-live': 'polite', 'aria-atomic': 'true' }, announce) : null,
     aside ?? null,
     generatedAt ? React.createElement('span', null, generatedAt) : null,
     onRefresh ? React.createElement('button', { type: 'button', onClick: onRefresh, disabled: refreshing }, refreshLabel) : null);
 };
+
+// DotLabel: dot + label, no chip border (props mirror the real DS component; tone/size surface as data attributes).
+export const DotLabel = ({ children, tone = 'neutral', size = 'sm', dot: _d, className: _c, ...props }: any) =>
+  React.createElement('span', { 'data-slot': 'dot-label', 'data-tone': tone, 'data-size': size, 'data-testid': props['data-testid'] }, children);
 
 // ===== Text, Progress, TwoLineCell, ResolveNoteDialog (props mirror the real DS components) =====
 export const Text = ({ as = 'span', children, title, ...props }: any) =>

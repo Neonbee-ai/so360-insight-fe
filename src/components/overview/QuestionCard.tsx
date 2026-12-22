@@ -68,7 +68,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({ card, subtitle, comp
                     series={card.code === 'profit' ? card.series : undefined}
                     seriesLabel={`${headline.label} trend`}
                     valueSize="l"
-                    className="border-0 p-0 rounded-none bg-transparent"
+                    bare
                     data-testid={`overview-headline-${card.code}`}
                 />
                 {textHeadline && <Text tone="muted" size="sm" as="p" data-testid="overview-headline-revenue">{`${formatters.compactCurrency(textHeadline.value)} revenue`}</Text>}

@@ -162,6 +162,14 @@ describe('SignalsPage (BDD)', () => {
             expect(navigateSpy).toHaveBeenCalledWith('/insight');
         });
 
+        it('When a signal is listed (IN-15) / Then its severity is a bare md DotLabel with the severity tone', async () => {
+            renderPage();
+            await screen.findByText('Invoice INV-2311 is 74 days overdue');
+            const label = document.querySelector('[data-col="severity"] [data-slot="dot-label"]');
+            expect(label).toHaveAttribute('data-size', 'md');
+            expect(label).toHaveAttribute('data-tone', 'danger');
+        });
+
         it('When a signal raised today is listed / Then Raised shows the time only', async () => {
             const now = new Date();
             api.getAlerts.mockResolvedValue(page([row({ created_at: now.toISOString() })]));

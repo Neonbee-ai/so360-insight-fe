@@ -16,6 +16,10 @@ describe('QuestionCard (board pass, audit C17-C24, C39)', () => {
         render1(base({ series }));
         expect(screen.getByTestId('kpi-spark')).toBeInTheDocument();
     });
+    it('Given the headline KpiCard / When rendered / Then it is bare (no card chrome) instead of overriding DS classes (IN-10)', () => {
+        render1(base());
+        expect(screen.getByTestId('overview-headline-profit')).toHaveAttribute('data-bare', 'true');
+    });
     it('Given a series on a card that is not Profit / When rendered / Then there is no sparkline (board: Profit only)', () => {
         const series = Array.from({ length: 12 }, (_, i) => ({ t: new Date(Date.UTC(2026, 11, i + 1)).toISOString(), v: i }));
         render1(base({ code: 'sales', series }));

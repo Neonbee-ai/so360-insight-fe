@@ -116,6 +116,18 @@ describe('InsightOverviewV2 (BDD)', () => {
             expect(navigateSpy).toHaveBeenCalledWith('/insight/signals');
         });
 
+        it('When the aside renders (IN-7, IN-15) / Then "Action alerts" is a warning DotLabel and the severity is a bare critical DotLabel, not a Badge', async () => {
+            renderPage();
+            await screen.findByText('Invoice INV-2311 is 74 days overdue');
+            const title = screen.getByTestId('action-alerts-title');
+            expect(title).toHaveAttribute('data-slot', 'dot-label');
+            expect(title).toHaveAttribute('data-tone', 'warning');
+            const sev = within(screen.getAllByTestId('action-alert')[0]).getByText('Critical');
+            expect(sev).toHaveAttribute('data-slot', 'dot-label');
+            expect(sev).toHaveAttribute('data-size', 'md');
+            expect(sev).toHaveAttribute('data-tone', 'danger');
+        });
+
         it('When Refresh now is pressed / Then the segment summary is regenerated', async () => {
             api.regenerateAiSummary.mockResolvedValue({ current_position: 'Fresh.', issues: [] });
             renderPage();
@@ -229,8 +241,9 @@ describe('InsightOverviewV2 (BDD)', () => {
             api.regenerateAiSummary.mockResolvedValue({ current_position: 'Fresh.', issues: [] });
             renderPage();
             await userEvent.click(await screen.findByRole('button', { name: 'Refresh now' }));
-            await waitFor(() => expect(screen.getByTestId('summary-announce')).toHaveTextContent('Summary updated'));
-            expect(screen.getByTestId('summary-announce')).toHaveAttribute('aria-live', 'polite');
+            const live = () => document.querySelector('[data-slot="announce"]');
+            await waitFor(() => expect(live()).toHaveTextContent('Summary updated'));
+            expect(live()).toHaveAttribute('aria-live', 'polite');
         });
     });
 

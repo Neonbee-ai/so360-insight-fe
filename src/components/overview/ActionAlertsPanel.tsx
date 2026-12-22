@@ -1,5 +1,5 @@
 import React from 'react';
-import { Badge, Button, Card, Cluster, Link, Stack, SummaryRows, Text } from '@so360/design-system';
+import { Button, Card, Cluster, DotLabel, Link, Stack, SummaryRows, Text } from '@so360/design-system';
 import type { Alert } from '../../types/insight';
 import { SEVERITY_LABEL, SEVERITY_TONE, moduleLabel, primaryAction } from '../../utils/overviewV2';
 
@@ -17,9 +17,10 @@ export interface ActionAlertsPanelProps {
 /** "Action alerts" aside of the executive summary: top unresolved signals of the active segment. */
 export const ActionAlertsPanel: React.FC<ActionAlertsPanelProps> = ({ alerts, total, canResolve, formatRaised, onNavigate, onResolve }) => (
     <Stack gap="tight" data-testid="action-alerts">
-        <SummaryRows
-            rows={[{ key: 'h', label: 'Action alerts', emphasis: 'strong', value: <Link href="/insight/signals" onNavigate={onNavigate}>{`All signals (${total}) →`}</Link> }]}
-        />
+        <Cluster gap="tight" justify="between">
+            <DotLabel tone="warning" data-testid="action-alerts-title">Action alerts</DotLabel>
+            <Link href="/insight/signals" onNavigate={onNavigate}>{`All signals (${total}) →`}</Link>
+        </Cluster>
         {alerts.map((a) => {
             const main = primaryAction(a);
             const more = (a.recommended_actions ?? []).filter((x) => x.type === 'navigate' && x.path && x.path !== main?.path)[0];
@@ -30,7 +31,7 @@ export const ActionAlertsPanel: React.FC<ActionAlertsPanelProps> = ({ alerts, to
                             size="sm"
                             rows={[{
                                 key: 'meta',
-                                label: <Badge variant="muted" tone={SEVERITY_TONE[a.severity] ?? 'neutral'} size="sm">{SEVERITY_LABEL[a.severity] ?? a.severity}</Badge>,
+                                label: <DotLabel size="md" tone={SEVERITY_TONE[a.severity] ?? 'neutral'}>{SEVERITY_LABEL[a.severity] ?? a.severity}</DotLabel>,
                                 value: `${moduleLabel(a.module_code)} · ${formatRaised(a.created_at)}`,
                                 tone: 'muted',
                             }]}

@@ -92,9 +92,8 @@ export const ExecutiveSummary: React.FC<ExecutiveSummaryProps> = ({ segments, ca
         : state === 'loading' && !sum ? 'Loading the summary…' : undefined;
 
     return (
-        <>
-        <span className="sr-only" role="status" aria-live="polite" data-testid="summary-announce">{announce}</span>
         <BriefCard
+            announce={announce}
             title="Executive summary"
             description="Neura reads each segment's data and writes where you stand, the top issues and one fix for each. Segments follow your enabled modules."
             segments={briefSegments.map((s) => ({
@@ -123,6 +122,5 @@ export const ExecutiveSummary: React.FC<ExecutiveSummaryProps> = ({ segments, ca
             onRefresh={canRefresh ? refresh : undefined}
             refreshing={refreshing}
         />
-        </>
     );
 };

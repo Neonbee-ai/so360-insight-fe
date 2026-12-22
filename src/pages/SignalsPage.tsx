@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle } from 'lucide-react';
 import {
-    Badge, Button, Cluster, DataTable, EmptyState, ListPageTemplate, Pagination, SegmentedControl, Text, TwoLineCell,
+    Button, Cluster, DataTable, DotLabel, EmptyState, ListPageTemplate, Pagination, SegmentedControl, Text, TwoLineCell,
     type DataTableColumn, type FilterValues,
 } from '@so360/design-system';
 import { useFormatters } from '@so360/formatters';
@@ -83,7 +83,7 @@ export const SignalsPage: React.FC = () => {
         {
             key: 'severity',
             header: 'Severity',
-            render: (a) => <Badge variant="muted" tone={SEVERITY_TONE[a.severity] ?? 'neutral'} size="sm">{SEVERITY_LABEL[a.severity] ?? a.severity}</Badge>,
+            render: (a) => <DotLabel size="md" tone={SEVERITY_TONE[a.severity] ?? 'neutral'}>{SEVERITY_LABEL[a.severity] ?? a.severity}</DotLabel>,
         },
         {
             key: 'signal',
