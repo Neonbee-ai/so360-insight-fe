@@ -137,17 +137,17 @@ describe('chartUtils', () => {
       expect(getHeatmapColor(90, 0, 100)).toBeDefined();
     });
 
-    it('When value is exactly at 20% boundary / Then returns slate-700', () => {
+    it('When value is exactly at 20% boundary / Then returns the strong border token', () => {
       // normalized = 0.2 → falls through first branch, hits second
-      expect(getHeatmapColor(20, 0, 100)).toBe('#334155');
+      expect(getHeatmapColor(20, 0, 100)).toBe('rgb(var(--nb-border-strong))');
     });
 
     it('When value is at minimum / Then returns darkest tier', () => {
-      expect(getHeatmapColor(0, 0, 100)).toBe('#1e293b');
+      expect(getHeatmapColor(0, 0, 100)).toBe('rgb(var(--nb-border))');
     });
 
     it('When value equals max / Then returns lightest tier', () => {
-      expect(getHeatmapColor(100, 0, 100)).toBe('#94a3b8');
+      expect(getHeatmapColor(100, 0, 100)).toBe('rgb(var(--nb-fg-muted))');
     });
   });
 });
@@ -251,6 +251,16 @@ describe('getMinMaxValues', () => {
       const result = getMinMaxValues(data, 'val');
       expect(result.min).toBe(42);
       expect(result.max).toBe(42);
+    });
+  });
+});
+
+describe('chart palettes', () => {
+  describe('Given the exported colour constants', () => {
+    it('When serialised / Then every colour is a Comb token, none hex or rgba', () => {
+      const serialised = JSON.stringify([SEGMENT_COLORS, STATUS_COLORS, THEME_COLORS]);
+      expect(serialised).toContain('rgb(var(--nb-chart-1))');
+      expect(serialised).not.toMatch(/#[0-9a-fA-F]{3,8}|rgba?\(\d/);
     });
   });
 });

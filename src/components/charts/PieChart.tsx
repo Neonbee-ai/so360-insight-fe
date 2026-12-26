@@ -116,9 +116,9 @@ const PieChartInner: React.FC<PieChartProps> = ({
         segmentColors.primary,
         segmentColors.secondary,
         segmentColors.tertiary,
-        '#60a5fa',
-        '#93c5fd',
-        '#bfdbfe',
+        'rgb(var(--nb-chart-3))',
+        'rgb(var(--nb-chart-6))',
+        'rgb(var(--nb-chart-8))',
     ];
 
     const total = data.reduce((sum, item) => sum + item.value, 0);
@@ -134,7 +134,7 @@ const PieChartInner: React.FC<PieChartProps> = ({
                     label={renderCustomLabel}
                     outerRadius={height / 3}
                     innerRadius={innerRadius}
-                    fill="#8884d8"
+                    fill={segmentColors.primary}
                     dataKey="value"
                     paddingAngle={2}
                 >

@@ -7,64 +7,50 @@
 // These functions use business settings (currency, date format, locale) from context
 // For standalone/mock usage, import createFormatters from @so360/formatters
 
+// Comb theme tokens (RGB triplets), so a theme change reaches every chart
+const token = (name: string, alpha?: number): string =>
+    alpha === undefined ? `rgb(var(--nb-${name}))` : `rgb(var(--nb-${name}) / ${alpha})`;
+
+const segmentPalette = (name: string) => ({
+    primary: token(name),
+    secondary: token(name, 0.7),
+    tertiary: token(name, 0.45),
+    gradient: [token(name), token(name, 0.7)],
+});
+
 // Color Palettes by Segment
 export const SEGMENT_COLORS = {
-    revenue: {
-        primary: '#3b82f6', // blue-500
-        secondary: '#60a5fa', // blue-400
-        tertiary: '#93c5fd', // blue-300
-        gradient: ['#3b82f6', '#60a5fa'],
-    },
-    execution: {
-        primary: '#a855f7', // purple-500
-        secondary: '#c084fc', // purple-400
-        tertiary: '#d8b4fe', // purple-300
-        gradient: ['#a855f7', '#c084fc'],
-    },
-    delivery: {
-        primary: '#10b981', // green-500
-        secondary: '#34d399', // green-400
-        tertiary: '#6ee7b7', // green-300
-        gradient: ['#10b981', '#34d399'],
-    },
-    workforce: {
-        primary: '#f97316', // orange-500
-        secondary: '#fb923c', // orange-400
-        tertiary: '#fdba74', // orange-300
-        gradient: ['#f97316', '#fb923c'],
-    },
-    finance: {
-        primary: '#ef4444', // red-500
-        secondary: '#f87171', // red-400
-        tertiary: '#fca5a5', // red-300
-        gradient: ['#ef4444', '#f87171'],
-    },
+    revenue: segmentPalette('chart-1'),
+    execution: segmentPalette('chart-5'),
+    delivery: segmentPalette('chart-7'),
+    workforce: segmentPalette('chart-2'),
+    finance: segmentPalette('chart-4'),
 };
 
 // Status Colors
 export const STATUS_COLORS = {
-    positive: '#10b981', // green-500
-    negative: '#ef4444', // red-500
-    neutral: '#94a3b8', // slate-400
-    warning: '#f59e0b', // amber-500
-    info: '#3b82f6', // blue-500
+    positive: token('success'),
+    negative: token('danger'),
+    neutral: token('fg-muted'),
+    warning: token('warning'),
+    info: token('info'),
 };
 
-// Dark Theme Colors (consistent with SO360 design system)
+// Theme Colors (Comb tokens)
 export const THEME_COLORS = {
-    background: '#0f172a', // slate-900
-    cardBackground: 'rgb(var(--s-900) / 0.5)', // slate-900/50
-    border: '#1e293b', // slate-800
+    background: token('bg'),
+    cardBackground: token('surface', 0.5),
+    border: token('border'),
     text: {
-        primary: '#f1f5f9', // slate-100
-        secondary: '#94a3b8', // slate-400
-        tertiary: '#64748b', // slate-500
+        primary: token('fg'),
+        secondary: token('fg-muted'),
+        tertiary: token('fg-subtle'),
     },
-    grid: '#1e293b', // slate-800
+    grid: token('border'),
     tooltip: {
-        background: '#0f172a', // slate-900
-        border: '#334155', // slate-700
-        text: '#cbd5e1', // slate-300
+        background: token('surface'),
+        border: token('border'),
+        text: token('fg'),
     },
 };
 
@@ -192,11 +178,11 @@ export const getTrendDirection = (percentage: number): 'up' | 'down' | 'stable' 
 export const getHeatmapColor = (value: number, min: number, max: number): string => {
     const normalized = (value - min) / (max - min);
 
-    if (normalized < 0.2) return '#1e293b'; // slate-800
-    if (normalized < 0.4) return '#334155'; // slate-700
-    if (normalized < 0.6) return '#475569'; // slate-600
-    if (normalized < 0.8) return '#64748b'; // slate-500
-    return '#94a3b8'; // slate-400
+    if (normalized < 0.2) return token('border');
+    if (normalized < 0.4) return token('border-strong');
+    if (normalized < 0.6) return token('fg-subtle', 0.7);
+    if (normalized < 0.8) return token('fg-subtle');
+    return token('fg-muted');
 };
 
 // Generate data point labels
