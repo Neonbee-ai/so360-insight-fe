@@ -16,13 +16,15 @@ const segmentPalette = (name: string) => ({
     secondary: token(name, 0.7),
     tertiary: token(name, 0.45),
     gradient: [token(name), token(name, 0.7)],
+    // Soft fills that page text stays readable on, in light and dark
+    tints: [token(name, 0.3), token(name, 0.2), token(name, 0.12)],
 });
 
 // Color Palettes by Segment
 export const SEGMENT_COLORS = {
     revenue: segmentPalette('chart-1'),
     execution: segmentPalette('chart-5'),
-    delivery: segmentPalette('chart-7'),
+    delivery: segmentPalette('success'),
     workforce: segmentPalette('chart-2'),
     finance: segmentPalette('chart-4'),
 };
@@ -46,7 +48,7 @@ export const THEME_COLORS = {
         secondary: token('fg-muted'),
         tertiary: token('fg-subtle'),
     },
-    grid: token('border'),
+    grid: token('fg-subtle'),
     tooltip: {
         background: token('surface'),
         border: token('border'),

@@ -14,6 +14,7 @@ import {
 } from 'recharts';
 import {
     SEGMENT_COLORS,
+    THEME_COLORS,
     formatNumber,
     formatPercentage,
     getTooltipStyle,
@@ -60,7 +61,8 @@ const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, formatVa
 
 const RADIAN = Math.PI / 180;
 
-const renderCustomLabel = ({
+// Page text with a card-coloured outline: readable on every slice colour, in light and dark
+export const renderCustomLabel = ({
     cx,
     cy,
     midAngle,
@@ -78,7 +80,11 @@ const renderCustomLabel = ({
         <text
             x={x}
             y={y}
-            fill="white"
+            fill={THEME_COLORS.text.primary}
+            stroke={THEME_COLORS.tooltip.background}
+            strokeWidth={3}
+            strokeLinejoin="round"
+            paintOrder="stroke"
             textAnchor={x > cx ? 'start' : 'end'}
             dominantBaseline="central"
             fontSize={12}

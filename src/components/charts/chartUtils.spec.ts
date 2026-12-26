@@ -262,5 +262,9 @@ describe('chart palettes', () => {
       expect(serialised).toContain('rgb(var(--nb-chart-1))');
       expect(serialised).not.toMatch(/#[0-9a-fA-F]{3,8}|rgba?\(\d/);
     });
+    it('When the delivery colour is read / Then it is the success token, apart from the warning target line', () => {
+      expect(SEGMENT_COLORS.delivery.primary).toBe('rgb(var(--nb-success))');
+      expect(SEGMENT_COLORS.delivery.primary).not.toBe(STATUS_COLORS.warning);
+    });
   });
 });
