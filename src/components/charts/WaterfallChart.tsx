@@ -17,6 +17,7 @@ import {
 } from 'recharts';
 import {
     STATUS_COLORS,
+    THEME_COLORS,
     formatCurrency,
     getTooltipStyle,
     getAxisStyle,
@@ -109,12 +110,12 @@ const WaterfallChartInner: React.FC<WaterfallChartProps> = ({
                         tickFormatter={formatValue || ((value) => formatCurrency(value))}
                     />
                     <Tooltip content={<CustomTooltip formatValue={formatValue} />} />
-                    <ReferenceLine y={0} stroke="#64748b" strokeWidth={1} />
+                    <ReferenceLine y={0} stroke={THEME_COLORS.text.tertiary} strokeWidth={1} />
                     <Bar dataKey="displayValue" radius={[4, 4, 0, 0]}>
                         {chartData.map((entry, index) => {
                             let fillColor;
                             if (entry.isTotal) {
-                                fillColor = '#3b82f6'; // blue for totals
+                                fillColor = STATUS_COLORS.info; // totals
                             } else if (entry.value >= 0) {
                                 fillColor = STATUS_COLORS.positive;
                             } else {

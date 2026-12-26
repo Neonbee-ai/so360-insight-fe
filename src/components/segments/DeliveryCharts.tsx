@@ -15,6 +15,7 @@ import {
 } from '../charts';
 import { insightApi } from '../../services/insightApi';
 import { useModules } from '@so360/shell-context';
+import { SEGMENT_COLORS, STATUS_COLORS } from '../charts/chartUtils';
 
 interface DeliveryChartsProps {
     tenantId: string;
@@ -79,7 +80,7 @@ export const DeliveryCharts: React.FC<DeliveryChartsProps> = ({ tenantId, orgId 
                             segmentColor="delivery"
                             formatValue={(value) => formatPercentage(value)}
                             formatXAxis={(value) => formatDate(value)}
-                            targetLine={{ value: 80, label: '80% Target', color: '#f59e0b' }}
+                            targetLine={{ value: 80, label: '80% Target', color: STATUS_COLORS.warning }}
                         />
                     </Card>
                 </GridItem>
@@ -93,7 +94,7 @@ export const DeliveryCharts: React.FC<DeliveryChartsProps> = ({ tenantId, orgId 
                         <LineChartComponent
                             data={turnoverData}
                             xAxisKey="category"
-                            series={[{ key: 'turnover', name: 'Inventory Turnover', color: '#10b981' }]}
+                            series={[{ key: 'turnover', name: 'Inventory Turnover', color: SEGMENT_COLORS.delivery.primary }]}
                             height={280}
                             segmentColor="delivery"
                             formatValue={(value) => formatNumber(value, 1)}
@@ -110,7 +111,7 @@ export const DeliveryCharts: React.FC<DeliveryChartsProps> = ({ tenantId, orgId 
                         <BarChartComponent
                             data={backorderData}
                             xAxisKey="week"
-                            series={[{ key: 'backorders', name: 'Backorders', color: '#ef4444' }]}
+                            series={[{ key: 'backorders', name: 'Backorders', color: STATUS_COLORS.negative }]}
                             height={280}
                             segmentColor="delivery"
                             formatValue={(value) => formatNumber(value)}

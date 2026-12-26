@@ -16,6 +16,8 @@ import {
 } from 'recharts';
 import {
     SEGMENT_COLORS,
+    STATUS_COLORS,
+    THEME_COLORS,
     formatDate,
     formatNumber,
     getTooltipStyle,
@@ -107,9 +109,9 @@ const AreaChartInner: React.FC<AreaChartProps> = ({
                 {targetLine && (
                     <ReferenceLine
                         y={targetLine.value}
-                        stroke={targetLine.color || '#f59e0b'}
+                        stroke={targetLine.color || STATUS_COLORS.warning}
                         strokeDasharray="5 5"
-                        label={{ value: targetLine.label, fill: '#94a3b8', fontSize: 12 }}
+                        label={{ value: targetLine.label, fill: THEME_COLORS.text.secondary, fontSize: 12 }}
                     />
                 )}
                 <Area

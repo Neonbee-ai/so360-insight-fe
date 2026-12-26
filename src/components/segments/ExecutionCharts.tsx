@@ -14,6 +14,7 @@ import {
 } from '../charts';
 import { insightApi } from '../../services/insightApi';
 import { useModules } from '@so360/shell-context';
+import { SEGMENT_COLORS, STATUS_COLORS } from '../charts/chartUtils';
 
 interface ExecutionChartsProps {
     tenantId: string;
@@ -75,8 +76,8 @@ export const ExecutionCharts: React.FC<ExecutionChartsProps> = ({ tenantId, orgI
                             data={taskCompletionData}
                             xAxisKey="week"
                             series={[
-                                { key: 'completed', name: 'Completed', color: '#10b981', stackId: 'stack' },
-                                { key: 'planned', name: 'Planned', color: '#ef4444', stackId: 'stack' },
+                                { key: 'completed', name: 'Completed', color: STATUS_COLORS.positive, stackId: 'stack' },
+                                { key: 'planned', name: 'Planned', color: STATUS_COLORS.negative, stackId: 'stack' },
                             ]}
                             height={280}
                             segmentColor="execution"
@@ -95,7 +96,7 @@ export const ExecutionCharts: React.FC<ExecutionChartsProps> = ({ tenantId, orgI
                             data={cycleTimeData}
                             xAxisKey="month"
                             series={[
-                                { key: 'avg_days', name: 'Avg Days', color: '#a855f7' },
+                                { key: 'avg_days', name: 'Avg Days', color: SEGMENT_COLORS.execution.primary },
                             ]}
                             height={280}
                             segmentColor="execution"
@@ -116,7 +117,12 @@ export const ExecutionCharts: React.FC<ExecutionChartsProps> = ({ tenantId, orgI
                             height={320}
                             segmentColor="execution"
                             formatValue={(value) => formatNumber(value)}
-                            colors={['#a855f7', '#c084fc', '#d8b4fe', '#e9d5ff']}
+                            colors={[
+                                SEGMENT_COLORS.execution.primary,
+                                SEGMENT_COLORS.execution.secondary,
+                                SEGMENT_COLORS.execution.tertiary,
+                                'rgb(var(--nb-chart-8))',
+                            ]}
                         />
                     </Card>
                 </GridItem>
