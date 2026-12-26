@@ -5,6 +5,7 @@
  */
 
 import React from 'react';
+import { STATUS_COLORS, THEME_COLORS } from './chartUtils';
 
 interface DataPoint {
     date: string;
@@ -27,9 +28,9 @@ export const SparklineChart: React.FC<SparklineChartProps> = ({
     }
 
     const getLineColor = () => {
-        if (trend === 'up') return '#22c55e';
-        if (trend === 'down') return '#ef4444';
-        return '#64748b';
+        if (trend === 'up') return STATUS_COLORS.positive;
+        if (trend === 'down') return STATUS_COLORS.negative;
+        return THEME_COLORS.text.tertiary;
     };
 
     const svgWidth = 200;

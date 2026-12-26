@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { STATUS_COLORS } from './chartUtils';
+import { STATUS_COLORS, THEME_COLORS } from './chartUtils';
 
 interface GaugeChartProps {
     value: number; // 0-100
@@ -78,7 +78,7 @@ export const GaugeChartComponent: React.FC<GaugeChartProps> = ({
                 <path
                     d={backgroundPath}
                     fill="none"
-                    stroke="#1e293b"
+                    stroke={THEME_COLORS.border}
                     strokeWidth={strokeWidth}
                     strokeLinecap="round"
                 />
@@ -100,7 +100,7 @@ export const GaugeChartComponent: React.FC<GaugeChartProps> = ({
                     dominantBaseline="middle"
                     fontSize="36"
                     fontWeight="700"
-                    fill="#f1f5f9"
+                    fill={THEME_COLORS.text.primary}
                 >
                     {Math.round(normalizedValue)}%
                 </text>
@@ -110,7 +110,7 @@ export const GaugeChartComponent: React.FC<GaugeChartProps> = ({
                     textAnchor="middle"
                     dominantBaseline="middle"
                     fontSize="12"
-                    fill="#94a3b8"
+                    fill={THEME_COLORS.text.secondary}
                 >
                     {title}
                 </text>
