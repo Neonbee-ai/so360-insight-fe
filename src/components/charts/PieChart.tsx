@@ -14,6 +14,7 @@ import {
 } from 'recharts';
 import {
     SEGMENT_COLORS,
+    THEME_COLORS,
     formatNumber,
     formatPercentage,
     getTooltipStyle,
@@ -60,7 +61,8 @@ const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, formatVa
 
 const RADIAN = Math.PI / 180;
 
-const renderCustomLabel = ({
+// Page text with a card-coloured outline: readable on every slice colour, in light and dark
+export const renderCustomLabel = ({
     cx,
     cy,
     midAngle,
@@ -78,7 +80,11 @@ const renderCustomLabel = ({
         <text
             x={x}
             y={y}
-            fill="white"
+            fill={THEME_COLORS.text.primary}
+            stroke={THEME_COLORS.tooltip.background}
+            strokeWidth={3}
+            strokeLinejoin="round"
+            paintOrder="stroke"
             textAnchor={x > cx ? 'start' : 'end'}
             dominantBaseline="central"
             fontSize={12}
@@ -116,9 +122,9 @@ const PieChartInner: React.FC<PieChartProps> = ({
         segmentColors.primary,
         segmentColors.secondary,
         segmentColors.tertiary,
-        '#60a5fa',
-        '#93c5fd',
-        '#bfdbfe',
+        'rgb(var(--nb-chart-3))',
+        'rgb(var(--nb-chart-6))',
+        'rgb(var(--nb-chart-8))',
     ];
 
     const total = data.reduce((sum, item) => sum + item.value, 0);
@@ -134,7 +140,7 @@ const PieChartInner: React.FC<PieChartProps> = ({
                     label={renderCustomLabel}
                     outerRadius={height / 3}
                     innerRadius={innerRadius}
-                    fill="#8884d8"
+                    fill={segmentColors.primary}
                     dataKey="value"
                     paddingAngle={2}
                 >

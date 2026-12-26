@@ -15,6 +15,7 @@ import {
 } from '../charts';
 import { insightApi } from '../../services/insightApi';
 import { useModules } from '@so360/shell-context';
+import { SEGMENT_COLORS } from '../charts/chartUtils';
 
 interface WorkforceChartsProps {
     tenantId: string;
@@ -74,7 +75,7 @@ export const WorkforceCharts: React.FC<WorkforceChartsProps> = ({ tenantId, orgI
                         <LineChartComponent
                             data={utilizationData}
                             xAxisKey="month"
-                            series={[{ key: 'utilization', name: 'Utilization %', color: '#f97316' }]}
+                            series={[{ key: 'utilization', name: 'Utilization %', color: SEGMENT_COLORS.workforce.primary }]}
                             height={280}
                             segmentColor="workforce"
                             formatValue={(value) => formatPercentage(value)}
@@ -108,7 +109,7 @@ export const WorkforceCharts: React.FC<WorkforceChartsProps> = ({ tenantId, orgI
                         <BarChartComponent
                             data={overtimeData}
                             xAxisKey="name"
-                            series={[{ key: 'overtime_hours', name: 'Employees', color: '#f97316' }]}
+                            series={[{ key: 'overtime_hours', name: 'Employees', color: SEGMENT_COLORS.workforce.primary }]}
                             height={280}
                             segmentColor="workforce"
                             formatValue={(value) => formatNumber(value)}

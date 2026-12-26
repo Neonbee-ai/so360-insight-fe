@@ -15,6 +15,7 @@ import {
 import { ChartContainer } from '../charts/ChartContainer';
 import { insightApi } from '../../services/insightApi';
 import { useModules } from '@so360/shell-context';
+import { SEGMENT_COLORS } from '../charts/chartUtils';
 
 interface RevenueChartsProps {
     tenantId: string;
@@ -80,8 +81,8 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({ tenantId, orgId })
                         data={revenueTrendData}
                         xAxisKey="date"
                         series={[
-                            { key: 'actual', name: 'Actual Revenue', color: '#3b82f6' },
-                            { key: 'target', name: 'Target Revenue', color: '#60a5fa' },
+                            { key: 'actual', name: 'Actual Revenue', color: SEGMENT_COLORS.revenue.primary },
+                            { key: 'target', name: 'Target Revenue', color: 'rgb(var(--nb-chart-6))' },
                         ]}
                         height={280}
                         segmentColor="revenue"
@@ -123,7 +124,7 @@ export const RevenueCharts: React.FC<RevenueChartsProps> = ({ tenantId, orgId })
                     <BarChartComponent
                         data={agingData}
                         xAxisKey="name"
-                        series={[{ key: 'value', name: 'Amount', color: '#3b82f6' }]}
+                        series={[{ key: 'value', name: 'Amount', color: SEGMENT_COLORS.revenue.primary }]}
                         height={280}
                         segmentColor="revenue"
                         formatValue={(value) => formatCurrency(value)}

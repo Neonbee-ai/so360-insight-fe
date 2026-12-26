@@ -13,6 +13,7 @@ import {
 } from '../charts';
 import { insightApi } from '../../services/insightApi';
 import { useModules } from '@so360/shell-context';
+import { SEGMENT_COLORS, STATUS_COLORS } from '../charts/chartUtils';
 
 interface FinanceChartsProps {
     tenantId: string;
@@ -95,8 +96,8 @@ export const FinanceCharts: React.FC<FinanceChartsProps> = ({ tenantId, orgId })
                             data={burnRateData}
                             xAxisKey="month"
                             series={[
-                                { key: 'actual', name: 'Actual Burn', color: '#ef4444' },
-                                { key: 'projected', name: 'Projected', color: '#f87171' },
+                                { key: 'actual', name: 'Actual Burn', color: SEGMENT_COLORS.finance.primary },
+                                { key: 'projected', name: 'Projected', color: 'rgb(var(--nb-chart-6))' },
                             ]}
                             height={280}
                             segmentColor="finance"
@@ -115,8 +116,8 @@ export const FinanceCharts: React.FC<FinanceChartsProps> = ({ tenantId, orgId })
                             data={expenseData}
                             xAxisKey="category"
                             series={[
-                                { key: 'budgeted', name: 'Budget', color: '#94a3b8' },
-                                { key: 'actual', name: 'Actual', color: '#ef4444' },
+                                { key: 'budgeted', name: 'Budget', color: STATUS_COLORS.neutral },
+                                { key: 'actual', name: 'Actual', color: SEGMENT_COLORS.finance.primary },
                             ]}
                             height={280}
                             segmentColor="finance"

@@ -51,11 +51,7 @@ export const FunnelChartComponent: React.FC<FunnelChartProps> = ({
         <div className="w-full" style={{ height: `${height}px`, padding: '20px' }}>
             {stagesWithConversion.map((stage, index) => {
                 const widthPercent = (stage.value / maxValue) * 100;
-                const bgColor = stage.color || (
-                    index === 0 ? colors.primary :
-                    index === 1 ? colors.secondary :
-                    colors.tertiary
-                );
+                const bgColor = stage.color || colors.tints[Math.min(index, 2)];
 
                 return (
                     <div key={stage.name} className="mb-4">
